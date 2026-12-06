@@ -443,9 +443,9 @@
     return 'image/jpeg';
   }
 
-  async function id3Cover(file) {
+  async function id3CoverAusLese(lese) {
     try {
-      const kopfPuffer = await file.slice(0, 10).arrayBuffer();
+      const kopfPuffer = await lese(0, 10);
       if (kopfPuffer.byteLength < 10) return null;
       const kopf = new DataView(kopfPuffer);
       if (ascii(new Uint8Array(kopfPuffer), 0, 3) !== 'ID3') return null;
@@ -455,13 +455,13 @@
       const tagGroesse = syncsafe(kopf, 6);
       let start = 10;
       if (flags & 0x40) {
-        const extPuffer = await file.slice(10, 20).arrayBuffer();
+        const extPuffer = await lese(10, 20);
         if (extPuffer.byteLength < 10) return null;
         const ext = new DataView(extPuffer);
         const extGroesse = version === 4 ? syncsafe(ext, 0) : ext.getUint32(0);
         start = 10 + extGroesse;
       }
-      const tagPuffer = await file.slice(start, start + tagGroesse).arrayBuffer();
+      const tagPuffer = await lese(start, start + tagGroesse);
       const tag = new Uint8Array(tagPuffer);
       const dv = new DataView(tagPuffer);
       let off = 0;
@@ -488,6 +488,56 @@
     } catch (err) {
     }
     return null;
+  }
+
+  async function id3Cover(file) {
+    return id3CoverAusLese((a, b) => file.slice(a, b).arrayBuffer());
+  }
+
+  async function id3CoverAusUrl(src) {
+    return id3CoverAusLese(async (a, b) => {
+      const antwort = await fetch(src, { headers: { Range: 'bytes=' + a + '-' + (b - 1) } });
+      return antwort.arrayBuffer();
+    });
+  }
+
+  function manifestZuKnoten(d, dirPrefix, wurzel) {
+    const eigenPrefix = wurzel ? '' : dirPrefix;
+    const k = {
+      name: d.name || dirPrefix,
+      handle: null,
+      ordner: [],
+      titel: [],
+      coverHandle: null,
+      coverFile: null,
+      coverSrc: d.cover ? eigenPrefix + d.cover : null
+    };
+    for (const kind of (d.ordner || [])) {
+      k.ordner.push(manifestZuKnoten(kind, eigenPrefix + (kind.name || '') + '/', false));
+    }
+    for (const t of (d.titel || [])) {
+      if (typeof t === 'string') {
+        k.titel.push({ name: t, src: eigenPrefix + t });
+      } else {
+        k.titel.push({ name: t.name, src: eigenPrefix + (t.src || t.name) });
+      }
+    }
+    return k;
+  }
+
+  async function ladeManifestModus() {
+    let daten;
+    try {
+      const antwort = await fetch('lieder.json', { cache: 'no-store' });
+      if (!antwort.ok) return false;
+      daten = await antwort.json();
+    } catch (err) {
+      return false;
+    }
+    wurzel = manifestZuKnoten(daten, '', true);
+    verlauf.length = 0;
+    await zeigeKnoten(wurzel);
+    return true;
   }
 
   function apicAuslesen(tag, start, groesse, version) {
@@ -536,6 +586,10 @@
     if (knotenCoverCache.has(k)) {
       return knotenCoverCache.get(k);
     }
+    if (k.coverSrc) {
+      knotenCoverCache.set(k, k.coverSrc);
+      return k.coverSrc;
+    }
     let url = null;
     try {
       const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
@@ -549,14 +603,18 @@
   }
 
   async function trackCoverUrl(eintrag, ordnerCoverUrl) {
-    const key = eintrag.handle || eintrag.file;
+    const key = eintrag.handle || eintrag.file || eintrag.src;
     if (trackCoverCache.has(key)) {
       return trackCoverCache.get(key);
     }
     let url = null;
     try {
-      const file = eintrag.file || await eintrag.handle.getFile();
-      url = await id3Cover(file);
+      if (eintrag.src) {
+        url = await id3CoverAusUrl(eintrag.src);
+      } else {
+        const file = eintrag.file || await eintrag.handle.getFile();
+        url = await id3Cover(file);
+      }
     } catch (err) {
     }
     if (!url) {
@@ -648,10 +706,15 @@
     if (index < 0 || index >= titelListe.length) return;
     aktuellerIndex = index;
     const eintrag = titelListe[index];
-    const file = eintrag.file || await eintrag.handle.getFile();
-    objektUrlFreigeben();
-    objektUrl = URL.createObjectURL(file);
-    audio.src = objektUrl;
+    if (eintrag.src) {
+      objektUrlFreigeben();
+      audio.src = eintrag.src;
+    } else {
+      const file = eintrag.file || await eintrag.handle.getFile();
+      objektUrlFreigeben();
+      objektUrl = URL.createObjectURL(file);
+      audio.src = objektUrl;
+    }
     playerTitel.textContent = titelName(eintrag.name);
     playerBar.hidden = false;
     [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
@@ -785,7 +848,11 @@
     }
   }
 
-  gespeichertenOrdnerWiederverwenden();
+  ladeManifestModus().then((geladen) => {
+    if (!geladen) {
+      gespeichertenOrdnerWiederverwenden();
+    }
+  });
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js');
