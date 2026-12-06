@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="manifest.webmanifest">
+<title>MusicPlayer</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 16px 32px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1a1a2e;
+    color: #ffffff;
+  }
+
+  h1 {
+    font-size: min(9vw, 4.5vh);
+    font-weight: 700;
+  }
+
+  #auswahl {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .knopf {
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 8px 22px;
+    border: none;
+    border-radius: 999px;
+    background: #8e44ad;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .knopf:hover {
+    background: #9b59b6;
+  }
+
+  .knopf.sekundaer {
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    background: transparent;
+  }
+
+  .knopf.sekundaer:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  #status {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.7);
+    min-height: 1.2em;
+    text-align: center;
+  }
+
+  #player {
+    width: min(92vw, 480px);
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  #player.aktiv {
+    display: flex;
+  }
+
+  #titel {
+    font-size: 1.05rem;
+    font-weight: 600;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #fortschrittZeile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  #fortschritt {
+    flex: 1;
+    accent-color: #9b59b6;
+    cursor: pointer;
+  }
+
+  #steuerung {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .steuerKnopf {
+    width: 52px;
+    height: 52px;
+    border: none;
+    border-radius: 50%;
+    background: #8e44ad;
+    color: #ffffff;
+    font-size: 1.3rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .steuerKnopf:hover {
+    background: #9b59b6;
+  }
+
+  #playKnopf {
+    width: 64px;
+    height: 64px;
+    font-size: 1.6rem;
+    background: #16a085;
+  }
+
+  #playKnopf:hover {
+    background: #1abc9c;
+  }
+
+  #lautstaerkeZeile {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  #lautstaerke {
+    width: 110px;
+    accent-color: #9b59b6;
+  }
+
+  #liste {
+    width: min(92vw, 480px);
+    list-style: none;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  #liste.aktiv {
+    display: flex;
+  }
+
+  #liste li {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 0.92rem;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #liste li:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  #liste li.aktuell {
+    background: #8e44ad;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <h1>MusicPlayer</h1>
+
+  <div id="auswahl">
+    <button id="dateiKnopf" class="knopf">Dateien auswählen</button>
+    <button id="ordnerKnopf" class="knopf sekundaer" hidden>Ordner auswählen</button>
+    <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
+  </div>
+  <div id="status">MP3-Dateien oder einen Ordner mit Musik auswählen.</div>
+
+  <div id="player">
+    <div id="titel">–</div>
+    <div id="fortschrittZeile">
+      <span id="zeitAktuell">0:00</span>
+      <input id="fortschritt" type="range" min="0" max="1000" value="0">
+      <span id="zeitGesamt">0:00</span>
+    </div>
+    <div id="steuerung">
+      <button id="zurueckKnopf" class="steuerKnopf" title="Vorheriger Titel">&#9198;</button>
+      <button id="playKnopf" class="steuerKnopf" title="Abspielen/Pause">&#9654;</button>
+      <button id="weiterKnopf" class="steuerKnopf" title="Nächster Titel">&#9197;</button>
+    </div>
+    <div id="lautstaerkeZeile">
+      <span>&#128266;</span>
+      <input id="lautstaerke" type="range" min="0" max="1" step="0.01" value="1">
+    </div>
+  </div>
+
+  <ul id="liste"></ul>
+
+  <audio id="audio" preload="metadata"></audio>
+
+<script>
+  const dateiKnopf = document.getElementById('dateiKnopf');
+  const ordnerKnopf = document.getElementById('ordnerKnopf');
+  const dateiInput = document.getElementById('dateiInput');
+  const status = document.getElementById('status');
+  const player = document.getElementById('player');
+  const titel = document.getElementById('titel');
+  const fortschritt = document.getElementById('fortschritt');
+  const zeitAktuell = document.getElementById('zeitAktuell');
+  const zeitGesamt = document.getElementById('zeitGesamt');
+  const playKnopf = document.getElementById('playKnopf');
+  const zurueckKnopf = document.getElementById('zurueckKnopf');
+  const weiterKnopf = document.getElementById('weiterKnopf');
+  const lautstaerke = document.getElementById('lautstaerke');
+  const liste = document.getElementById('liste');
+  const audio = document.getElementById('audio');
+
+  const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus', '.webm'];
+  const DB_NAME = 'musicplayer';
+  const DB_STORE = 'handles';
+
+  let titelListe = [];
+  let aktuellerIndex = -1;
+  let objektUrl = null;
+  let fortschrittGesperrt = false;
+  let ordnerHandle = null;
+
+  function istAudioDatei(name) {
+    const n = name.toLowerCase();
+    return ERWEITERUNGEN.some((e) => n.endsWith(e));
+  }
+
+  function titelName(name) {
+    return name.replace(/\.[^.]+$/, '');
+  }
+
+  function pad(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function zeitFormat(sek) {
+    if (!isFinite(sek) || sek < 0) return '0:00';
+    const s = Math.floor(sek);
+    const m = Math.floor(s / 60);
+    return m + ':' + pad(s % 60);
+  }
+
+  function dbOeffnen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function handleSpeichern(handle) {
+    try {
+      const db = await dbOeffnen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(handle, 'ordner');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+    }
+  }
+
+  async function handleLaden() {
+    try {
+      const db = await dbOeffnen();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get('ordner');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function dateienAusOrdner(handle, pfad) {
+    const ergebnis = [];
+    for await (const eintrag of handle.values()) {
+      const name = pfad ? pfad + '/' + eintrag.name : eintrag.name;
+      if (eintrag.kind === 'directory') {
+        ergebnis.push.apply(ergebnis, await dateienAusOrdner(eintrag, name));
+      } else if (istAudioDatei(eintrag.name)) {
+        ergebnis.push({ name: name, handle: eintrag });
+      }
+    }
+    return ergebnis;
+  }
+
+  function listeAufbauen(eintraege, quelle) {
+    titelListe = eintraege.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    liste.innerHTML = '';
+    titelListe.forEach((e, i) => {
+      const li = document.createElement('li');
+      li.textContent = titelName(e.name);
+      li.addEventListener('click', () => spiele(i));
+      liste.appendChild(li);
+    });
+    liste.classList.add('aktiv');
+    player.classList.add('aktiv');
+    status.textContent = titelListe.length + ' Titel geladen (' + quelle + ').';
+    spiele(0);
+  }
+
+  async function dateiZuEintrag(file) {
+    return { name: file.name, file: file };
+  }
+
+  async function dateienVerarbeiten(files) {
+    const eintraege = [];
+    for (const f of files) {
+      if (istAudioDatei(f.name)) {
+        eintraege.push(await dateiZuEintrag(f));
+      }
+    }
+    if (eintraege.length === 0) {
+      status.textContent = 'Keine Audiodateien gefunden.';
+      return;
+    }
+    listeAufbauen(eintraege, 'Auswahl');
+  }
+
+  async function ordnerGeladen(handle) {
+    ordnerHandle = handle;
+    await handleSpeichern(handle);
+    const dateien = await dateienAusOrdner(handle, '');
+    if (dateien.length === 0) {
+      status.textContent = 'Keine Audiodateien im Ordner gefunden.';
+      return;
+    }
+    listeAufbauen(dateien, 'Ordner');
+  }
+
+  async function ordnerAuswaehlen() {
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'read' });
+      await ordnerGeladen(handle);
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
+      }
+    }
+  }
+
+  async function gespeichertenOrdnerWiederverwenden() {
+    if (!('showDirectoryPicker' in window)) {
+      return;
+    }
+    ordnerKnopf.hidden = false;
+    const handle = await handleLaden();
+    if (!handle) {
+      return;
+    }
+    try {
+      const perm = await handle.queryPermission({ mode: 'read' });
+      if (perm === 'granted') {
+        await ordnerGeladen(handle);
+      }
+    } catch (err) {
+    }
+  }
+
+  function objektUrlFreigeben() {
+    if (objektUrl) {
+      URL.revokeObjectURL(objektUrl);
+      objektUrl = null;
+    }
+  }
+
+  async function spiele(index) {
+    if (index < 0 || index >= titelListe.length) {
+      return;
+    }
+    aktuellerIndex = index;
+    const eintrag = titelListe[index];
+    let file = eintrag.file;
+    if (!file && eintrag.handle) {
+      file = await eintrag.handle.getFile();
+    }
+    objektUrlFreigeben();
+    objektUrl = URL.createObjectURL(file);
+    audio.src = objektUrl;
+    titel.textContent = titelName(eintrag.name);
+    [...liste.children].forEach((li, i) => {
+      li.classList.toggle('aktuell', i === index);
+    });
+    if (liste.children[index]) {
+      liste.children[index].scrollIntoView({ block: 'nearest' });
+    }
+    aktualisiereMediaSession();
+    audio.play().catch(() => {
+      playKnopf.innerHTML = '&#9654;';
+    });
+  }
+
+  function naechster() {
+    if (aktuellerIndex < titelListe.length - 1) {
+      spiele(aktuellerIndex + 1);
+    }
+  }
+
+  function vorheriger() {
+    if (audio.currentTime > 3 || aktuellerIndex <= 0) {
+      audio.currentTime = 0;
+    } else {
+      spiele(aktuellerIndex - 1);
+    }
+  }
+
+  function aktualisiereMediaSession() {
+    if (!('mediaSession' in navigator) || aktuellerIndex < 0) {
+      return;
+    }
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: titelName(titelListe[aktuellerIndex].name),
+      artist: 'MusicPlayer'
+    });
+  }
+
+  dateiKnopf.addEventListener('click', () => dateiInput.click());
+  dateiInput.addEventListener('change', () => {
+    dateienVerarbeiten(Array.from(dateiInput.files));
+    dateiInput.value = '';
+  });
+  ordnerKnopf.addEventListener('click', ordnerAuswaehlen);
+
+  playKnopf.addEventListener('click', () => {
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  });
+  zurueckKnopf.addEventListener('click', vorheriger);
+  weiterKnopf.addEventListener('click', naechster);
+
+  audio.addEventListener('play', () => { playKnopf.innerHTML = '&#10074;&#10074;'; });
+  audio.addEventListener('pause', () => { playKnopf.innerHTML = '&#9654;'; });
+  audio.addEventListener('ended', naechster);
+  audio.addEventListener('loadedmetadata', () => {
+    zeitGesamt.textContent = zeitFormat(audio.duration);
+  });
+  audio.addEventListener('timeupdate', () => {
+    if (fortschrittGesperrt) return;
+    zeitAktuell.textContent = zeitFormat(audio.currentTime);
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      fortschritt.value = Math.round((audio.currentTime / audio.duration) * 1000);
+    }
+  });
+
+  fortschritt.addEventListener('pointerdown', () => { fortschrittGesperrt = true; });
+  fortschritt.addEventListener('pointerup', () => {
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = (fortschritt.value / 1000) * audio.duration;
+    }
+    fortschrittGesperrt = false;
+  });
+  fortschritt.addEventListener('change', () => {
+    if (isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = (fortschritt.value / 1000) * audio.duration;
+    }
+    fortschrittGesperrt = false;
+  });
+
+  lautstaerke.addEventListener('input', () => {
+    audio.volume = parseFloat(lautstaerke.value);
+  });
+
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('previoustrack', vorheriger);
+    navigator.mediaSession.setActionHandler('nexttrack', naechster);
+  }
+
+  gespeichertenOrdnerWiederverwenden();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
