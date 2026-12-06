@@ -18,29 +18,55 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
-    padding: 24px 16px 32px;
+    gap: 14px;
+    padding: 16px 16px 110px;
     font-family: 'Segoe UI', Arial, sans-serif;
     background: #1a1a2e;
     color: #ffffff;
   }
 
-  h1 {
-    font-size: min(9vw, 4.5vh);
+  #kopf {
+    width: min(94vw, 560px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #kopf h1 {
+    font-size: clamp(1.3rem, 6vw, 2rem);
     font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #zurueckKnopf {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background: #8e44ad;
+    color: #ffffff;
+    font-size: 1.6rem;
+    cursor: pointer;
+  }
+
+  #zurueckKnopf:hover {
+    background: #9b59b6;
   }
 
   #auswahl {
     display: flex;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
     justify-content: center;
   }
 
-  .knopf {
-    font-size: 0.95rem;
+  .auswahlKnopf {
+    font-size: 1.05rem;
     font-weight: 600;
-    padding: 8px 22px;
+    padding: 14px 26px;
     border: none;
     border-radius: 999px;
     background: #8e44ad;
@@ -48,69 +74,149 @@
     cursor: pointer;
   }
 
-  .knopf:hover {
+  .auswahlKnopf:hover {
     background: #9b59b6;
   }
 
-  .knopf.sekundaer {
+  .auswahlKnopf.sekundaer {
     border: 2px solid rgba(255, 255, 255, 0.5);
     background: transparent;
   }
 
-  .knopf.sekundaer:hover {
+  .auswahlKnopf.sekundaer:hover {
     background: rgba(255, 255, 255, 0.15);
   }
 
   #status {
-    font-size: 0.85rem;
+    font-size: 0.9rem;
     color: rgba(255, 255, 255, 0.7);
-    min-height: 1.2em;
     text-align: center;
+    min-height: 1.2em;
   }
 
-  #player {
-    width: min(92vw, 480px);
-    display: none;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 16px;
-    background: rgba(255, 255, 255, 0.06);
+  #grid {
+    width: min(94vw, 560px);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 14px;
   }
 
-  #player.aktiv {
+  .kachel {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 8px;
+    border: none;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    cursor: pointer;
+    font-family: inherit;
   }
 
-  #titel {
-    font-size: 1.05rem;
+  .kachel:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .kachel:active {
+    transform: scale(0.96);
+  }
+
+  .kachel.spielend {
+    background: #8e44ad;
+  }
+
+  .kachelBild {
+    width: min(26vw, 104px);
+    height: min(26vw, 104px);
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #2c2c4e;
+    font-size: min(13vw, 52px);
+    flex: none;
+  }
+
+  .kachelBild img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .kachelName {
+    font-size: 0.9rem;
     font-weight: 600;
     text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    max-width: 100%;
   }
 
-  #fortschrittZeile {
+  #playerBar {
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    width: min(96vw, 560px);
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
-    color: rgba(255, 255, 255, 0.85);
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 20px;
+    background: #2c2c4e;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   }
 
-  #fortschritt {
-    flex: 1;
-    accent-color: #9b59b6;
-    cursor: pointer;
+  #playerCover {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #8e44ad;
+    flex: none;
+    display: none;
   }
 
-  #steuerung {
+  #playerCover.sichtbar {
+    display: block;
+  }
+
+  #playerCoverPlatzhalter {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    background: #8e44ad;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    font-size: 2rem;
+    flex: none;
+  }
+
+  #playerMitte {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #playerTitel {
+    font-size: 0.95rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #playerKnopfe {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
   .steuerKnopf {
@@ -120,11 +226,12 @@
     border-radius: 50%;
     background: #8e44ad;
     color: #ffffff;
-    font-size: 1.3rem;
+    font-size: 1.35rem;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: none;
   }
 
   .steuerKnopf:hover {
@@ -134,139 +241,86 @@
   #playKnopf {
     width: 64px;
     height: 64px;
-    font-size: 1.6rem;
+    font-size: 1.7rem;
     background: #16a085;
   }
 
   #playKnopf:hover {
     background: #1abc9c;
   }
-
-  #lautstaerkeZeile {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.85);
-  }
-
-  #lautstaerke {
-    width: 110px;
-    accent-color: #9b59b6;
-  }
-
-  #liste {
-    width: min(92vw, 480px);
-    list-style: none;
-    display: none;
-    flex-direction: column;
-    gap: 4px;
-    max-height: 40vh;
-    overflow-y: auto;
-  }
-
-  #liste.aktiv {
-    display: flex;
-  }
-
-  #liste li {
-    padding: 10px 14px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.06);
-    font-size: 0.92rem;
-    cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  #liste li:hover {
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  #liste li.aktuell {
-    background: #8e44ad;
-    font-weight: 600;
-  }
 </style>
 </head>
 <body>
-  <h1>MusicPlayer</h1>
+  <div id="kopf">
+    <button id="zurueckKnopf" hidden title="Zurück">&#8592;</button>
+    <h1 id="ueberschrift">MusicPlayer</h1>
+  </div>
 
   <div id="auswahl">
-    <button id="dateiKnopf" class="knopf">Dateien auswählen</button>
-    <button id="ordnerKnopf" class="knopf sekundaer" hidden>Ordner auswählen</button>
+    <button id="ordnerKnopf" class="auswahlKnopf">&#128193; Ordner wählen</button>
+    <button id="dateiKnopf" class="auswahlKnopf sekundaer">&#127925; Dateien wählen</button>
     <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
   </div>
-  <div id="status">MP3-Dateien oder einen Ordner mit Musik auswählen.</div>
+  <div id="status">Musik-Ordner auswählen.</div>
 
-  <div id="player">
-    <div id="titel">–</div>
-    <div id="fortschrittZeile">
-      <span id="zeitAktuell">0:00</span>
-      <input id="fortschritt" type="range" min="0" max="1000" value="0">
-      <span id="zeitGesamt">0:00</span>
-    </div>
-    <div id="steuerung">
-      <button id="zurueckKnopf" class="steuerKnopf" title="Vorheriger Titel">&#9198;</button>
-      <button id="playKnopf" class="steuerKnopf" title="Abspielen/Pause">&#9654;</button>
-      <button id="weiterKnopf" class="steuerKnopf" title="Nächster Titel">&#9197;</button>
-    </div>
-    <div id="lautstaerkeZeile">
-      <span>&#128266;</span>
-      <input id="lautstaerke" type="range" min="0" max="1" step="0.01" value="1">
+  <main id="grid"></main>
+
+  <div id="playerBar" hidden>
+    <img id="playerCover" alt="">
+    <div id="playerCoverPlatzhalter">&#127925;</div>
+    <div id="playerMitte">
+      <div id="playerTitel">–</div>
+      <div id="playerKnopfe">
+        <button id="zurueckTitelKnopf" class="steuerKnopf" title="Vorheriger Titel">&#9198;</button>
+        <button id="playKnopf" class="steuerKnopf" title="Abspielen/Pause">&#9654;</button>
+        <button id="weiterTitelKnopf" class="steuerKnopf" title="Nächster Titel">&#9197;</button>
+      </div>
     </div>
   </div>
-
-  <ul id="liste"></ul>
 
   <audio id="audio" preload="metadata"></audio>
 
 <script>
-  const dateiKnopf = document.getElementById('dateiKnopf');
+  const zurueckKnopf = document.getElementById('zurueckKnopf');
+  const ueberschrift = document.getElementById('ueberschrift');
   const ordnerKnopf = document.getElementById('ordnerKnopf');
+  const dateiKnopf = document.getElementById('dateiKnopf');
   const dateiInput = document.getElementById('dateiInput');
   const status = document.getElementById('status');
-  const player = document.getElementById('player');
-  const titel = document.getElementById('titel');
-  const fortschritt = document.getElementById('fortschritt');
-  const zeitAktuell = document.getElementById('zeitAktuell');
-  const zeitGesamt = document.getElementById('zeitGesamt');
+  const grid = document.getElementById('grid');
+  const playerBar = document.getElementById('playerBar');
+  const playerCover = document.getElementById('playerCover');
+  const playerCoverPlatzhalter = document.getElementById('playerCoverPlatzhalter');
+  const playerTitel = document.getElementById('playerTitel');
   const playKnopf = document.getElementById('playKnopf');
-  const zurueckKnopf = document.getElementById('zurueckKnopf');
-  const weiterKnopf = document.getElementById('weiterKnopf');
-  const lautstaerke = document.getElementById('lautstaerke');
-  const liste = document.getElementById('liste');
+  const zurueckTitelKnopf = document.getElementById('zurueckTitelKnopf');
+  const weiterTitelKnopf = document.getElementById('weiterTitelKnopf');
   const audio = document.getElementById('audio');
 
-  const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus', '.webm'];
+  const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
 
+  let rootHandle = null;
+  let aktuellerOrdner = null;
+  let aktuellerOrdnerCover = null;
   let titelListe = [];
   let aktuellerIndex = -1;
   let objektUrl = null;
-  let fortschrittGesperrt = false;
-  let ordnerHandle = null;
+  const coverCache = new Map();
 
   function istAudioDatei(name) {
     const n = name.toLowerCase();
     return ERWEITERUNGEN.some((e) => n.endsWith(e));
   }
 
+  function istCoverDatei(name) {
+    const n = name.toLowerCase();
+    return n === 'cover.jpg' || n === 'cover.jpeg' || n === 'cover.png';
+  }
+
   function titelName(name) {
     return name.replace(/\.[^.]+$/, '');
-  }
-
-  function pad(n) {
-    return String(n).padStart(2, '0');
-  }
-
-  function zeitFormat(sek) {
-    if (!isFinite(sek) || sek < 0) return '0:00';
-    const s = Math.floor(sek);
-    const m = Math.floor(s / 60);
-    return m + ':' + pad(s % 60);
   }
 
   function dbOeffnen() {
@@ -307,89 +361,292 @@
     }
   }
 
-  async function dateienAusOrdner(handle, pfad) {
-    const ergebnis = [];
+  async function eintraegeLesen(handle) {
+    const ordner = [];
+    const dateien = [];
     for await (const eintrag of handle.values()) {
-      const name = pfad ? pfad + '/' + eintrag.name : eintrag.name;
       if (eintrag.kind === 'directory') {
-        ergebnis.push.apply(ergebnis, await dateienAusOrdner(eintrag, name));
+        ordner.push(eintrag);
       } else if (istAudioDatei(eintrag.name)) {
-        ergebnis.push({ name: name, handle: eintrag });
+        dateien.push(eintrag);
       }
     }
-    return ergebnis;
+    ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    dateien.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return { ordner: ordner, dateien: dateien };
   }
 
-  function listeAufbauen(eintraege, quelle) {
-    titelListe = eintraege.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    liste.innerHTML = '';
-    titelListe.forEach((e, i) => {
-      const li = document.createElement('li');
-      li.textContent = titelName(e.name);
-      li.addEventListener('click', () => spiele(i));
-      liste.appendChild(li);
+  async function ordnerCoverFinden(handle) {
+    for await (const eintrag of handle.values()) {
+      if (eintrag.kind === 'file' && istCoverDatei(eintrag.name)) {
+        return eintrag;
+      }
+    }
+    return null;
+  }
+
+  function syncsafe(dv, offset) {
+    return ((dv.getUint8(offset) & 0x7f) << 21) |
+           ((dv.getUint8(offset + 1) & 0x7f) << 14) |
+           ((dv.getUint8(offset + 2) & 0x7f) << 7) |
+           (dv.getUint8(offset + 3) & 0x7f);
+  }
+
+  function ascii(buf, offset, laenge) {
+    let s = '';
+    for (let i = 0; i < laenge; i++) {
+      s += String.fromCharCode(buf[offset + i]);
+    }
+    return s;
+  }
+
+  function bildTyp(buf, offset, laenge) {
+    if (laenge >= 3 && buf[offset] === 0xff && buf[offset + 1] === 0xd8 && buf[offset + 2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (laenge >= 8 && buf[offset] === 0x89 && buf[offset + 1] === 0x50 && buf[offset + 2] === 0x4e && buf[offset + 3] === 0x47) {
+      return 'image/png';
+    }
+    if (laenge >= 6 && buf[offset] === 0x47 && buf[offset + 1] === 0x49 && buf[offset + 2] === 0x46) {
+      return 'image/gif';
+    }
+    return 'image/jpeg';
+  }
+
+  async function id3Cover(file) {
+    try {
+      const kopfPuffer = await file.slice(0, 10).arrayBuffer();
+      if (kopfPuffer.byteLength < 10) return null;
+      const kopf = new DataView(kopfPuffer);
+      if (ascii(new Uint8Array(kopfPuffer), 0, 3) !== 'ID3') return null;
+      const version = kopf.getUint8(3);
+      if (version < 2 || version > 4) return null;
+      const flags = kopf.getUint8(5);
+      const tagGroesse = syncsafe(kopf, 6);
+      let start = 10;
+      if (flags & 0x40) {
+        const extPuffer = await file.slice(10, 10 + 10).arrayBuffer();
+        if (extPuffer.byteLength < 10) return null;
+        const ext = new DataView(extPuffer);
+        let extGroesse = version === 4 ? syncsafe(ext, 0) : ext.getUint32(0);
+        if (version === 3) extGroesse += 0;
+        start = 10 + extGroesse;
+      }
+      const tagPuffer = await file.slice(start, start + tagGroesse).arrayBuffer();
+      const tag = new Uint8Array(tagPuffer);
+      const dv = new DataView(tagPuffer);
+      let off = 0;
+      const rahmenKopf = version === 2 ? 6 : 10;
+      while (off + rahmenKopf <= tag.length) {
+        let id, koerperStart, koerperGroesse;
+        if (version === 2) {
+          id = ascii(tag, off, 3);
+          koerperGroesse = (tag[off + 3] << 16) | (tag[off + 4] << 8) | tag[off + 5];
+          koerperStart = off + 6;
+        } else {
+          id = ascii(tag, off, 4);
+          if (id.charCodeAt(0) === 0) break;
+          koerperGroesse = version === 4 ? syncsafe(dv, off + 4) : dv.getUint32(off + 4);
+          koerperStart = off + 10;
+        }
+        if (koerperGroesse <= 0 || koerperStart + koerperGroesse > tag.length) break;
+        if ((version === 2 && id === 'PIC') || (version > 2 && id === 'APIC')) {
+          const bild = apicAuslesen(tag, koerperStart, koerperGroesse, version);
+          if (bild) return bild;
+        }
+        off = koerperStart + koerperGroesse;
+      }
+    } catch (err) {
+    }
+    return null;
+  }
+
+  function apicAuslesen(tag, start, groesse, version) {
+    let off = start;
+    let mime = '';
+    let encoding = 0;
+    if (version === 2) {
+      const format = ascii(tag, off, 3);
+      mime = format === 'PNG' ? 'image/png' : 'image/jpeg';
+      off += 3;
+    } else {
+      encoding = tag[off];
+      off += 1;
+      if (encoding <= 1) {
+        const ende = tag.indexOf(0, off);
+        if (ende < 0) return null;
+        mime = ascii(tag, off, ende - off).toLowerCase();
+        off = ende + 1;
+      } else {
+        while (off + 1 < tag.length && !(tag[off] === 0 && tag[off + 1] === 0)) {
+          off += 2;
+        }
+        off += 2;
+      }
+    }
+    off += 1;
+    if (encoding <= 1) {
+      const descEnde = tag.indexOf(0, off);
+      if (descEnde < 0) return null;
+      off = descEnde + 1;
+    } else {
+      while (off + 1 < tag.length && !(tag[off] === 0 && tag[off + 1] === 0)) {
+        off += 2;
+      }
+      off += 2;
+    }
+    const rest = groesse - (off - start);
+    if (rest <= 0) return null;
+    if (mime.indexOf('image/') !== 0) {
+      mime = bildTyp(tag, off, rest);
+    }
+    return URL.createObjectURL(new Blob([tag.slice(off, off + rest)], { type: mime }));
+  }
+
+  async function trackCover(eintrag, ordnerCoverUrl) {
+    const cacheKey = (aktuellerOrdner ? aktuellerOrdner.name + '/' : '') + eintrag.name;
+    if (coverCache.has(cacheKey)) {
+      return coverCache.get(cacheKey);
+    }
+    let url = null;
+    try {
+      const file = await eintrag.handle.getFile();
+      url = await id3Cover(file);
+    } catch (err) {
+    }
+    if (!url) {
+      url = ordnerCoverUrl || null;
+    }
+    coverCache.set(cacheKey, url);
+    return url;
+  }
+
+  async function ordnerCoverUrlLaden(handle) {
+    if (!handle) return null;
+    const key = 'ordner:' + handle.name;
+    if (coverCache.has(key)) {
+      return coverCache.get(key);
+    }
+    let url = null;
+    try {
+      const cover = await ordnerCoverFinden(handle);
+      if (cover) {
+        const file = await cover.getFile();
+        url = URL.createObjectURL(file);
+      }
+    } catch (err) {
+    }
+    coverCache.set(key, url);
+    return url;
+  }
+
+  function kachelErzeugen(name, bildUrl, platzhalter, onClick) {
+    const kachel = document.createElement('button');
+    kachel.className = 'kachel';
+    const bild = document.createElement('span');
+    bild.className = 'kachelBild';
+    if (bildUrl) {
+      const img = document.createElement('img');
+      img.src = bildUrl;
+      img.alt = '';
+      bild.appendChild(img);
+    } else {
+      bild.textContent = platzhalter;
+    }
+    const label = document.createElement('span');
+    label.className = 'kachelName';
+    label.textContent = name;
+    kachel.appendChild(bild);
+    kachel.appendChild(label);
+    kachel.addEventListener('click', onClick);
+    return { kachel: kachel, bild: bild };
+  }
+
+  function kachelBildAktualisieren(bild, url) {
+    if (!url) return;
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.onload = () => {
+      bild.textContent = '';
+      bild.appendChild(img);
+    };
+  }
+
+  async function zeigeRoot() {
+    aktuellerOrdner = null;
+    aktuellerOrdnerCover = null;
+    titelListe = [];
+    aktuellerIndex = -1;
+    ueberschrift.textContent = 'MusicPlayer';
+    zurueckKnopf.hidden = true;
+    grid.innerHTML = '';
+    if (!rootHandle) {
+      status.textContent = 'Musik-Ordner auswählen.';
+      return;
+    }
+    status.textContent = 'Laden …';
+    const inhalt = await eintraegeLesen(rootHandle);
+    grid.innerHTML = '';
+    for (const ordner of inhalt.ordner) {
+      const k = kachelErzeugen(ordner.name, null, '\uD83D\uDCC1', () => oeffneOrdner(ordner));
+      grid.appendChild(k.kachel);
+      ordnerCoverUrlLaden(ordner).then((url) => kachelBildAktualisieren(k.bild, url));
+    }
+    for (const datei of inhalt.dateien) {
+      const k = kachelErzeugen(titelName(datei.name), null, '\uD83C\uDFB5', () => spieleDatei({ handle: datei, name: datei.name }));
+      grid.appendChild(k.kachel);
+      trackCover({ handle: datei, name: datei.name }, null).then((url) => kachelBildAktualisieren(k.bild, url));
+    }
+    if (inhalt.ordner.length === 0 && inhalt.dateien.length === 0) {
+      status.textContent = 'In diesem Ordner wurde nichts gefunden.';
+    } else {
+      status.textContent = inhalt.ordner.length + ' Ordner, ' + inhalt.dateien.length + ' Titel.';
+    }
+  }
+
+  async function oeffneOrdner(ordnerHandle) {
+    aktuellerOrdner = ordnerHandle;
+    ueberschrift.textContent = ordnerHandle.name;
+    zurueckKnopf.hidden = false;
+    grid.innerHTML = '';
+    status.textContent = 'Laden …';
+    aktuellerOrdnerCover = await ordnerCoverUrlLaden(ordnerHandle);
+    const inhalt = await eintraegeLesen(ordnerHandle);
+    titelListe = inhalt.dateien.map((d) => ({ handle: d, name: d.name }));
+    grid.innerHTML = '';
+    for (const ordner of inhalt.ordner) {
+      const k = kachelErzeugen(ordner.name, null, '\uD83D\uDCC1', () => oeffneUnterordner(ordner));
+      grid.appendChild(k.kachel);
+      ordnerCoverUrlLaden(ordner).then((url) => kachelBildAktualisieren(k.bild, url));
+    }
+    titelListe.forEach((eintrag, i) => {
+      const k = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
+      k.kachel.dataset.index = String(i);
+      grid.appendChild(k.kachel);
+      trackCover(eintrag, aktuellerOrdnerCover).then((url) => kachelBildAktualisieren(k.bild, url));
     });
-    liste.classList.add('aktiv');
-    player.classList.add('aktiv');
-    status.textContent = titelListe.length + ' Titel geladen (' + quelle + ').';
-    spiele(0);
-  }
-
-  async function dateiZuEintrag(file) {
-    return { name: file.name, file: file };
-  }
-
-  async function dateienVerarbeiten(files) {
-    const eintraege = [];
-    for (const f of files) {
-      if (istAudioDatei(f.name)) {
-        eintraege.push(await dateiZuEintrag(f));
-      }
-    }
-    if (eintraege.length === 0) {
-      status.textContent = 'Keine Audiodateien gefunden.';
-      return;
-    }
-    listeAufbauen(eintraege, 'Auswahl');
-  }
-
-  async function ordnerGeladen(handle) {
-    ordnerHandle = handle;
-    await handleSpeichern(handle);
-    const dateien = await dateienAusOrdner(handle, '');
-    if (dateien.length === 0) {
-      status.textContent = 'Keine Audiodateien im Ordner gefunden.';
-      return;
-    }
-    listeAufbauen(dateien, 'Ordner');
-  }
-
-  async function ordnerAuswaehlen() {
-    try {
-      const handle = await window.showDirectoryPicker({ mode: 'read' });
-      await ordnerGeladen(handle);
-    } catch (err) {
-      if (err && err.name !== 'AbortError') {
-        status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
-      }
+    if (titelListe.length === 0 && inhalt.ordner.length === 0) {
+      status.textContent = 'In diesem Ordner wurde nichts gefunden.';
+    } else {
+      status.textContent = titelListe.length + ' Titel.';
     }
   }
 
-  async function gespeichertenOrdnerWiederverwenden() {
-    if (!('showDirectoryPicker' in window)) {
-      return;
-    }
-    ordnerKnopf.hidden = false;
-    const handle = await handleLaden();
-    if (!handle) {
-      return;
-    }
-    try {
-      const perm = await handle.queryPermission({ mode: 'read' });
-      if (perm === 'granted') {
-        await ordnerGeladen(handle);
-      }
-    } catch (err) {
+  const unterordnerStapel = [];
+
+  async function oeffneUnterordner(ordnerHandle) {
+    unterordnerStapel.push(aktuellerOrdner);
+    await oeffneOrdner(ordnerHandle);
+  }
+
+  function zurueck() {
+    if (unterordnerStapel.length > 0) {
+      const vorheriger = unterordnerStapel.pop();
+      oeffneOrdner(vorheriger);
+    } else {
+      unterordnerStapel.length = 0;
+      zeigeRoot();
     }
   }
 
@@ -400,27 +657,39 @@
     }
   }
 
+  async function spieleDatei(eintrag) {
+    titelListe = [eintrag];
+    await spiele(0);
+  }
+
   async function spiele(index) {
-    if (index < 0 || index >= titelListe.length) {
-      return;
-    }
+    if (index < 0 || index >= titelListe.length) return;
     aktuellerIndex = index;
     const eintrag = titelListe[index];
-    let file = eintrag.file;
-    if (!file && eintrag.handle) {
-      file = await eintrag.handle.getFile();
-    }
+    const file = eintrag.file || await eintrag.handle.getFile();
     objektUrlFreigeben();
     objektUrl = URL.createObjectURL(file);
     audio.src = objektUrl;
-    titel.textContent = titelName(eintrag.name);
-    [...liste.children].forEach((li, i) => {
-      li.classList.toggle('aktuell', i === index);
+    playerTitel.textContent = titelName(eintrag.name);
+    playerBar.hidden = false;
+    [...grid.querySelectorAll('.kachel')].forEach((k) => {
+      k.classList.toggle('spielend', k.dataset.index === String(index));
     });
-    if (liste.children[index]) {
-      liste.children[index].scrollIntoView({ block: 'nearest' });
+    const coverUrl = await trackCover(eintrag, aktuellerOrdnerCover);
+    if (coverUrl) {
+      playerCover.src = coverUrl;
+      playerCover.classList.add('sichtbar');
+      playerCoverPlatzhalter.style.display = 'none';
+    } else {
+      playerCover.classList.remove('sichtbar');
+      playerCoverPlatzhalter.style.display = 'flex';
     }
-    aktualisiereMediaSession();
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: titelName(eintrag.name),
+        artist: aktuellerOrdner ? aktuellerOrdner.name : 'MusicPlayer'
+      });
+    }
     audio.play().catch(() => {
       playKnopf.innerHTML = '&#9654;';
     });
@@ -440,23 +709,46 @@
     }
   }
 
-  function aktualisiereMediaSession() {
-    if (!('mediaSession' in navigator) || aktuellerIndex < 0) {
-      return;
+  ordnerKnopf.addEventListener('click', async () => {
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'read' });
+      rootHandle = handle;
+      await handleSpeichern(handle);
+      unterordnerStapel.length = 0;
+      await zeigeRoot();
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
+      }
     }
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: titelName(titelListe[aktuellerIndex].name),
-      artist: 'MusicPlayer'
-    });
-  }
+  });
 
   dateiKnopf.addEventListener('click', () => dateiInput.click());
   dateiInput.addEventListener('change', () => {
-    dateienVerarbeiten(Array.from(dateiInput.files));
+    const dateien = Array.from(dateiInput.files).filter((f) => istAudioDatei(f.name));
     dateiInput.value = '';
+    if (dateien.length === 0) {
+      status.textContent = 'Keine Audiodateien gefunden.';
+      return;
+    }
+    rootHandle = null;
+    aktuellerOrdner = null;
+    ueberschrift.textContent = 'MusicPlayer';
+    zurueckKnopf.hidden = true;
+    titelListe = dateien.map((f) => ({ handle: null, file: f, name: f.name }));
+    grid.innerHTML = '';
+    titelListe.forEach((eintrag, i) => {
+      const k = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
+      k.kachel.dataset.index = String(i);
+      grid.appendChild(k.kachel);
+      if (eintrag.file) {
+        id3Cover(eintrag.file).then((url) => kachelBildAktualisieren(k.bild, url));
+      }
+    });
+    status.textContent = titelListe.length + ' Titel geladen.';
   });
-  ordnerKnopf.addEventListener('click', ordnerAuswaehlen);
 
+  zurueckKnopf.addEventListener('click', zurueck);
   playKnopf.addEventListener('click', () => {
     if (audio.paused) {
       audio.play().catch(() => {});
@@ -464,46 +756,38 @@
       audio.pause();
     }
   });
-  zurueckKnopf.addEventListener('click', vorheriger);
-  weiterKnopf.addEventListener('click', naechster);
-
+  zurueckTitelKnopf.addEventListener('click', vorheriger);
+  weiterTitelKnopf.addEventListener('click', naechster);
   audio.addEventListener('play', () => { playKnopf.innerHTML = '&#10074;&#10074;'; });
   audio.addEventListener('pause', () => { playKnopf.innerHTML = '&#9654;'; });
   audio.addEventListener('ended', naechster);
-  audio.addEventListener('loadedmetadata', () => {
-    zeitGesamt.textContent = zeitFormat(audio.duration);
-  });
-  audio.addEventListener('timeupdate', () => {
-    if (fortschrittGesperrt) return;
-    zeitAktuell.textContent = zeitFormat(audio.currentTime);
-    if (isFinite(audio.duration) && audio.duration > 0) {
-      fortschritt.value = Math.round((audio.currentTime / audio.duration) * 1000);
-    }
-  });
-
-  fortschritt.addEventListener('pointerdown', () => { fortschrittGesperrt = true; });
-  fortschritt.addEventListener('pointerup', () => {
-    if (isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = (fortschritt.value / 1000) * audio.duration;
-    }
-    fortschrittGesperrt = false;
-  });
-  fortschritt.addEventListener('change', () => {
-    if (isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = (fortschritt.value / 1000) * audio.duration;
-    }
-    fortschrittGesperrt = false;
-  });
-
-  lautstaerke.addEventListener('input', () => {
-    audio.volume = parseFloat(lautstaerke.value);
-  });
 
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
     navigator.mediaSession.setActionHandler('pause', () => audio.pause());
     navigator.mediaSession.setActionHandler('previoustrack', vorheriger);
     navigator.mediaSession.setActionHandler('nexttrack', naechster);
+  }
+
+  async function gespeichertenOrdnerWiederverwenden() {
+    if (!('showDirectoryPicker' in window)) {
+      ordnerKnopf.hidden = true;
+      status.textContent = 'Bitte einzelne Dateien auswählen.';
+      return;
+    }
+    const handle = await handleLaden();
+    if (!handle) return;
+    try {
+      const perm = await handle.queryPermission({ mode: 'read' });
+      if (perm === 'prompt') {
+        ordnerKnopf.textContent = '\uD83D\uDCC1 Berechtigung erneuern';
+      }
+      if (perm === 'granted') {
+        rootHandle = handle;
+        await zeigeRoot();
+      }
+    } catch (err) {
+    }
   }
 
   gespeichertenOrdnerWiederverwenden();
