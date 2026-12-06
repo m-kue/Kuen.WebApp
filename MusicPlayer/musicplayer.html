@@ -260,6 +260,7 @@
     <button id="ordnerKnopf" class="auswahlKnopf">&#128193; Ordner wählen</button>
     <button id="dateiKnopf" class="auswahlKnopf sekundaer">&#127925; Dateien wählen</button>
     <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
+    <input id="ordnerInput" type="file" webkitdirectory hidden>
   </div>
   <div id="status">Musik-Hauptordner auswählen.</div>
 
@@ -286,6 +287,7 @@
   const ordnerKnopf = document.getElementById('ordnerKnopf');
   const dateiKnopf = document.getElementById('dateiKnopf');
   const dateiInput = document.getElementById('dateiInput');
+  const ordnerInput = document.getElementById('ordnerInput');
   const status = document.getElementById('status');
   const grid = document.getElementById('grid');
   const playerBar = document.getElementById('playerBar');
@@ -376,6 +378,41 @@
     k.ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
     k.titel.sort((a, b) => a.name.localeCompare(b.name, 'de'));
     return k;
+  }
+
+  function sortKnotenRekursiv(k) {
+    k.ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.titel.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.ordner.forEach(sortKnotenRekursiv);
+  }
+
+  function ladeBaumAusDateien(dateien) {
+    const wurzelKnoten = { name: '', handle: null, ordner: [], titel: [], coverHandle: null, coverFile: null };
+    for (const f of dateien) {
+      const teile = (f.webkitRelativePath || f.name).split('/').filter(Boolean);
+      if (teile.length === 0) continue;
+      if (!wurzelKnoten.name) wurzelKnoten.name = teile[0];
+      let k = wurzelKnoten;
+      for (let i = 1; i < teile.length; i++) {
+        const name = teile[i];
+        if (i === teile.length - 1) {
+          if (istAudioDatei(name)) {
+            k.titel.push({ name: name, file: f });
+          } else if (istCoverDatei(name) && !k.coverFile) {
+            k.coverFile = f;
+          }
+        } else {
+          let kind = k.ordner.find((o) => o.name === name);
+          if (!kind) {
+            kind = { name: name, handle: null, ordner: [], titel: [], coverHandle: null, coverFile: null };
+            k.ordner.push(kind);
+          }
+          k = kind;
+        }
+      }
+    }
+    sortKnotenRekursiv(wurzelKnoten);
+    return wurzelKnoten;
   }
 
   function syncsafe(dv, offset) {
@@ -500,12 +537,12 @@
       return knotenCoverCache.get(k);
     }
     let url = null;
-    if (k.coverHandle) {
-      try {
-        const file = await k.coverHandle.getFile();
+    try {
+      const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
+      if (file) {
         url = URL.createObjectURL(file);
-      } catch (err) {
       }
+    } catch (err) {
     }
     knotenCoverCache.set(k, url);
     return url;
@@ -663,6 +700,10 @@
   }
 
   ordnerKnopf.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      ordnerInput.click();
+      return;
+    }
     try {
       const handle = await window.showDirectoryPicker({ mode: 'read' });
       await handleSpeichern(handle);
@@ -672,6 +713,18 @@
         status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
       }
     }
+  });
+
+  ordnerInput.addEventListener('change', () => {
+    const dateien = Array.from(ordnerInput.files);
+    ordnerInput.value = '';
+    if (dateien.length === 0) {
+      status.textContent = 'Keine Dateien gefunden.';
+      return;
+    }
+    wurzel = ladeBaumAusDateien(dateien);
+    verlauf.length = 0;
+    zeigeKnoten(wurzel);
   });
 
   dateiKnopf.addEventListener('click', () => dateiInput.click());
@@ -716,8 +769,6 @@
 
   async function gespeichertenOrdnerWiederverwenden() {
     if (!('showDirectoryPicker' in window)) {
-      ordnerKnopf.hidden = true;
-      status.textContent = 'Bitte einzelne Dateien auswählen.';
       return;
     }
     const handle = await handleLaden();
