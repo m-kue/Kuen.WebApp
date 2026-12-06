@@ -261,7 +261,7 @@
     <button id="dateiKnopf" class="auswahlKnopf sekundaer">&#127925; Dateien wählen</button>
     <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
   </div>
-  <div id="status">Musik-Ordner auswählen.</div>
+  <div id="status">Musik-Hauptordner auswählen.</div>
 
   <main id="grid"></main>
 
@@ -301,13 +301,14 @@
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
 
-  let rootHandle = null;
-  let aktuellerOrdner = null;
-  let aktuellerOrdnerCover = null;
+  let wurzel = null;
+  let knoten = null;
+  const verlauf = [];
   let titelListe = [];
   let aktuellerIndex = -1;
   let objektUrl = null;
-  const coverCache = new Map();
+  const knotenCoverCache = new WeakMap();
+  const trackCoverCache = new WeakMap();
 
   function istAudioDatei(name) {
     const n = name.toLowerCase();
@@ -361,28 +362,20 @@
     }
   }
 
-  async function eintraegeLesen(handle) {
-    const ordner = [];
-    const dateien = [];
+  async function ladeBaum(handle, name) {
+    const k = { name: name, handle: handle, ordner: [], titel: [], coverHandle: null };
     for await (const eintrag of handle.values()) {
       if (eintrag.kind === 'directory') {
-        ordner.push(eintrag);
+        k.ordner.push(await ladeBaum(eintrag, eintrag.name));
       } else if (istAudioDatei(eintrag.name)) {
-        dateien.push(eintrag);
+        k.titel.push({ name: eintrag.name, handle: eintrag });
+      } else if (istCoverDatei(eintrag.name) && !k.coverHandle) {
+        k.coverHandle = eintrag;
       }
     }
-    ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    dateien.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    return { ordner: ordner, dateien: dateien };
-  }
-
-  async function ordnerCoverFinden(handle) {
-    for await (const eintrag of handle.values()) {
-      if (eintrag.kind === 'file' && istCoverDatei(eintrag.name)) {
-        return eintrag;
-      }
-    }
-    return null;
+    k.ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.titel.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return k;
   }
 
   function syncsafe(dv, offset) {
@@ -425,11 +418,10 @@
       const tagGroesse = syncsafe(kopf, 6);
       let start = 10;
       if (flags & 0x40) {
-        const extPuffer = await file.slice(10, 10 + 10).arrayBuffer();
+        const extPuffer = await file.slice(10, 20).arrayBuffer();
         if (extPuffer.byteLength < 10) return null;
         const ext = new DataView(extPuffer);
-        let extGroesse = version === 4 ? syncsafe(ext, 0) : ext.getUint32(0);
-        if (version === 3) extGroesse += 0;
+        const extGroesse = version === 4 ? syncsafe(ext, 0) : ext.getUint32(0);
         start = 10 + extGroesse;
       }
       const tagPuffer = await file.slice(start, start + tagGroesse).arrayBuffer();
@@ -503,40 +495,37 @@
     return URL.createObjectURL(new Blob([tag.slice(off, off + rest)], { type: mime }));
   }
 
-  async function trackCover(eintrag, ordnerCoverUrl) {
-    const cacheKey = (aktuellerOrdner ? aktuellerOrdner.name + '/' : '') + eintrag.name;
-    if (coverCache.has(cacheKey)) {
-      return coverCache.get(cacheKey);
+  async function knotenCoverUrl(k) {
+    if (knotenCoverCache.has(k)) {
+      return knotenCoverCache.get(k);
+    }
+    let url = null;
+    if (k.coverHandle) {
+      try {
+        const file = await k.coverHandle.getFile();
+        url = URL.createObjectURL(file);
+      } catch (err) {
+      }
+    }
+    knotenCoverCache.set(k, url);
+    return url;
+  }
+
+  async function trackCoverUrl(eintrag, ordnerCoverUrl) {
+    const key = eintrag.handle || eintrag.file;
+    if (trackCoverCache.has(key)) {
+      return trackCoverCache.get(key);
     }
     let url = null;
     try {
-      const file = await eintrag.handle.getFile();
+      const file = eintrag.file || await eintrag.handle.getFile();
       url = await id3Cover(file);
     } catch (err) {
     }
     if (!url) {
       url = ordnerCoverUrl || null;
     }
-    coverCache.set(cacheKey, url);
-    return url;
-  }
-
-  async function ordnerCoverUrlLaden(handle) {
-    if (!handle) return null;
-    const key = 'ordner:' + handle.name;
-    if (coverCache.has(key)) {
-      return coverCache.get(key);
-    }
-    let url = null;
-    try {
-      const cover = await ordnerCoverFinden(handle);
-      if (cover) {
-        const file = await cover.getFile();
-        url = URL.createObjectURL(file);
-      }
-    } catch (err) {
-    }
-    coverCache.set(key, url);
+    trackCoverCache.set(key, url);
     return url;
   }
 
@@ -573,80 +562,41 @@
     };
   }
 
-  async function zeigeRoot() {
-    aktuellerOrdner = null;
-    aktuellerOrdnerCover = null;
-    titelListe = [];
+  async function zeigeKnoten(k) {
+    knoten = k;
+    titelListe = k.titel;
     aktuellerIndex = -1;
-    ueberschrift.textContent = 'MusicPlayer';
-    zurueckKnopf.hidden = true;
+    ueberschrift.textContent = k === wurzel ? 'MusicPlayer' : k.name;
+    zurueckKnopf.hidden = verlauf.length === 0;
     grid.innerHTML = '';
-    if (!rootHandle) {
-      status.textContent = 'Musik-Ordner auswählen.';
-      return;
+    const ordnerCover = await knotenCoverUrl(k);
+    for (const kind of k.ordner) {
+      const tile = kachelErzeugen(kind.name, null, '\uD83D\uDCC1', () => {
+        verlauf.push(k);
+        zeigeKnoten(kind);
+      });
+      grid.appendChild(tile.kachel);
+      knotenCoverUrl(kind).then((url) => kachelBildAktualisieren(tile.bild, url));
     }
-    status.textContent = 'Laden …';
-    const inhalt = await eintraegeLesen(rootHandle);
-    grid.innerHTML = '';
-    for (const ordner of inhalt.ordner) {
-      const k = kachelErzeugen(ordner.name, null, '\uD83D\uDCC1', () => oeffneOrdner(ordner));
-      grid.appendChild(k.kachel);
-      ordnerCoverUrlLaden(ordner).then((url) => kachelBildAktualisieren(k.bild, url));
-    }
-    for (const datei of inhalt.dateien) {
-      const k = kachelErzeugen(titelName(datei.name), null, '\uD83C\uDFB5', () => spieleDatei({ handle: datei, name: datei.name }));
-      grid.appendChild(k.kachel);
-      trackCover({ handle: datei, name: datei.name }, null).then((url) => kachelBildAktualisieren(k.bild, url));
-    }
-    if (inhalt.ordner.length === 0 && inhalt.dateien.length === 0) {
-      status.textContent = 'In diesem Ordner wurde nichts gefunden.';
-    } else {
-      status.textContent = inhalt.ordner.length + ' Ordner, ' + inhalt.dateien.length + ' Titel.';
-    }
-  }
-
-  async function oeffneOrdner(ordnerHandle) {
-    aktuellerOrdner = ordnerHandle;
-    ueberschrift.textContent = ordnerHandle.name;
-    zurueckKnopf.hidden = false;
-    grid.innerHTML = '';
-    status.textContent = 'Laden …';
-    aktuellerOrdnerCover = await ordnerCoverUrlLaden(ordnerHandle);
-    const inhalt = await eintraegeLesen(ordnerHandle);
-    titelListe = inhalt.dateien.map((d) => ({ handle: d, name: d.name }));
-    grid.innerHTML = '';
-    for (const ordner of inhalt.ordner) {
-      const k = kachelErzeugen(ordner.name, null, '\uD83D\uDCC1', () => oeffneUnterordner(ordner));
-      grid.appendChild(k.kachel);
-      ordnerCoverUrlLaden(ordner).then((url) => kachelBildAktualisieren(k.bild, url));
-    }
-    titelListe.forEach((eintrag, i) => {
-      const k = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
-      k.kachel.dataset.index = String(i);
-      grid.appendChild(k.kachel);
-      trackCover(eintrag, aktuellerOrdnerCover).then((url) => kachelBildAktualisieren(k.bild, url));
+    k.titel.forEach((eintrag, i) => {
+      const tile = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
+      tile.kachel.dataset.index = String(i);
+      grid.appendChild(tile.kachel);
+      trackCoverUrl(eintrag, ordnerCover).then((url) => kachelBildAktualisieren(tile.bild, url));
     });
-    if (titelListe.length === 0 && inhalt.ordner.length === 0) {
+    const gesamtTitel = k.titel.length;
+    const gesamtOrdner = k.ordner.length;
+    if (gesamtTitel === 0 && gesamtOrdner === 0) {
       status.textContent = 'In diesem Ordner wurde nichts gefunden.';
     } else {
-      status.textContent = titelListe.length + ' Titel.';
+      status.textContent = gesamtOrdner + ' Ordner, ' + gesamtTitel + ' Titel.';
     }
-  }
-
-  const unterordnerStapel = [];
-
-  async function oeffneUnterordner(ordnerHandle) {
-    unterordnerStapel.push(aktuellerOrdner);
-    await oeffneOrdner(ordnerHandle);
   }
 
   function zurueck() {
-    if (unterordnerStapel.length > 0) {
-      const vorheriger = unterordnerStapel.pop();
-      oeffneOrdner(vorheriger);
-    } else {
-      unterordnerStapel.length = 0;
-      zeigeRoot();
+    const parent = verlauf.pop();
+    if (parent) {
+      zeigeKnoten(parent);
     }
   }
 
@@ -655,11 +605,6 @@
       URL.revokeObjectURL(objektUrl);
       objektUrl = null;
     }
-  }
-
-  async function spieleDatei(eintrag) {
-    titelListe = [eintrag];
-    await spiele(0);
   }
 
   async function spiele(index) {
@@ -672,10 +617,11 @@
     audio.src = objektUrl;
     playerTitel.textContent = titelName(eintrag.name);
     playerBar.hidden = false;
-    [...grid.querySelectorAll('.kachel')].forEach((k) => {
-      k.classList.toggle('spielend', k.dataset.index === String(index));
+    [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
+      kachel.classList.toggle('spielend', kachel.dataset.index === String(index));
     });
-    const coverUrl = await trackCover(eintrag, aktuellerOrdnerCover);
+    const ordnerCover = await knotenCoverUrl(knoten);
+    const coverUrl = await trackCoverUrl(eintrag, ordnerCover);
     if (coverUrl) {
       playerCover.src = coverUrl;
       playerCover.classList.add('sichtbar');
@@ -687,7 +633,7 @@
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: titelName(eintrag.name),
-        artist: aktuellerOrdner ? aktuellerOrdner.name : 'MusicPlayer'
+        artist: knoten ? knoten.name : 'MusicPlayer'
       });
     }
     audio.play().catch(() => {
@@ -709,13 +655,18 @@
     }
   }
 
+  async function hauptOrdnerLaden(handle) {
+    status.textContent = 'Ordnerbaum wird eingelesen …';
+    wurzel = await ladeBaum(handle, handle.name);
+    verlauf.length = 0;
+    await zeigeKnoten(wurzel);
+  }
+
   ordnerKnopf.addEventListener('click', async () => {
     try {
       const handle = await window.showDirectoryPicker({ mode: 'read' });
-      rootHandle = handle;
       await handleSpeichern(handle);
-      unterordnerStapel.length = 0;
-      await zeigeRoot();
+      await hauptOrdnerLaden(handle);
     } catch (err) {
       if (err && err.name !== 'AbortError') {
         status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
@@ -731,21 +682,15 @@
       status.textContent = 'Keine Audiodateien gefunden.';
       return;
     }
-    rootHandle = null;
-    aktuellerOrdner = null;
-    ueberschrift.textContent = 'MusicPlayer';
-    zurueckKnopf.hidden = true;
-    titelListe = dateien.map((f) => ({ handle: null, file: f, name: f.name }));
-    grid.innerHTML = '';
-    titelListe.forEach((eintrag, i) => {
-      const k = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
-      k.kachel.dataset.index = String(i);
-      grid.appendChild(k.kachel);
-      if (eintrag.file) {
-        id3Cover(eintrag.file).then((url) => kachelBildAktualisieren(k.bild, url));
-      }
-    });
-    status.textContent = titelListe.length + ' Titel geladen.';
+    wurzel = {
+      name: 'MusicPlayer',
+      handle: null,
+      ordner: [],
+      titel: dateien.map((f) => ({ name: f.name, file: f })),
+      coverHandle: null
+    };
+    verlauf.length = 0;
+    zeigeKnoten(wurzel);
   });
 
   zurueckKnopf.addEventListener('click', zurueck);
@@ -783,8 +728,7 @@
         ordnerKnopf.textContent = '\uD83D\uDCC1 Berechtigung erneuern';
       }
       if (perm === 'granted') {
-        rootHandle = handle;
-        await zeigeRoot();
+        await hauptOrdnerLaden(handle);
       }
     } catch (err) {
     }
