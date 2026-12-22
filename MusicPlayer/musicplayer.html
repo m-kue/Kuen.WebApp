@@ -718,6 +718,45 @@
     };
   }
 
+  let aktiveCover = 0;
+  const coverWarteschlange = [];
+
+  function coverLaden(load) {
+    if (aktiveCover >= 4) {
+      coverWarteschlange.push(load);
+      return;
+    }
+    aktiveCover++;
+    Promise.resolve()
+      .then(load)
+      .catch(() => {})
+      .finally(() => {
+        aktiveCover--;
+        const naechste = coverWarteschlange.shift();
+        if (naechste) coverLaden(naechste);
+      });
+  }
+
+  const coverObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver((eintraege) => {
+        for (const e of eintraege) {
+          if (e.isIntersecting) {
+            coverObserver.unobserve(e.target);
+            if (e.target._ladeCover) e.target._ladeCover();
+          }
+        }
+      }, { rootMargin: '300px' })
+    : null;
+
+  function coverLazy(kachel, load) {
+    kachel._ladeCover = () => coverLaden(load);
+    if (coverObserver) {
+      coverObserver.observe(kachel);
+    } else {
+      kachel._ladeCover();
+    }
+  }
+
   function knotenZuJson(k) {
     const d = { name: k.name };
     if (k.coverHandle) {
@@ -784,20 +823,26 @@
     ueberschrift.textContent = k === wurzel ? 'MusicPlayer' : k.name;
     zurueckKnopf.hidden = verlauf.length === 0;
     grid.innerHTML = '';
-    const ordnerCover = await knotenCoverUrl(k);
+    let ordnerCover = null;
+    try {
+      ordnerCover = await knotenCoverUrl(k);
+    } catch (err) {
+    }
     for (const kind of k.ordner) {
       const tile = kachelErzeugen(kind.name, null, '\uD83D\uDCC1', () => {
         verlauf.push(k);
         zeigeKnoten(kind);
       });
       grid.appendChild(tile.kachel);
-      knotenCoverUrl(kind).then((url) => kachelBildAktualisieren(tile.bild, url));
+      coverLazy(tile.kachel, () =>
+        knotenCoverUrl(kind).then((url) => kachelBildAktualisieren(tile.bild, url)));
     }
     k.titel.forEach((eintrag, i) => {
       const tile = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
       tile.kachel.dataset.index = String(i);
       grid.appendChild(tile.kachel);
-      trackCoverUrl(eintrag, ordnerCover).then((url) => kachelBildAktualisieren(tile.bild, url));
+      coverLazy(tile.kachel, () =>
+        trackCoverUrl(eintrag, ordnerCover).then((url) => kachelBildAktualisieren(tile.bild, url)));
     });
     const gesamtTitel = k.titel.length;
     const gesamtOrdner = k.ordner.length;
