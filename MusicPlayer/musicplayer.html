@@ -410,7 +410,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v15';
+  const APP_VERSION = 'musicplayer-v16';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -817,7 +817,7 @@
     try {
       const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
       if (file) {
-        url = URL.createObjectURL(file);
+        url = await bildHerunterskalieren(URL.createObjectURL(file), 256);
       }
     } catch (err) {
     }
@@ -838,6 +838,8 @@
     }
     if (!url) {
       url = ordnerCoverUrl || null;
+    } else {
+      url = await bildHerunterskalieren(url, 256);
     }
     trackCoverCache.set(key, url);
     return url;
@@ -879,8 +881,32 @@
   let aktiveCover = 0;
   const coverWarteschlange = [];
 
+  async function bildHerunterskalieren(url, max) {
+    try {
+      const antwort = await fetch(url);
+      const bmp = await createImageBitmap(await antwort.blob());
+      const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale >= 1) {
+        bmp.close();
+        return url;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+      if (!blob) return url;
+      const neu = URL.createObjectURL(blob);
+      URL.revokeObjectURL(url);
+      return neu;
+    } catch (err) {
+      return url;
+    }
+  }
+
   function coverLaden(load) {
-    if (aktiveCover >= 4) {
+    if (aktiveCover >= 8) {
       coverWarteschlange.push(load);
       return;
     }
