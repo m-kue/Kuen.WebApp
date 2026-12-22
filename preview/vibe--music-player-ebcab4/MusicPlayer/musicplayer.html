@@ -358,8 +358,6 @@
       <button id="ordnerKnopf" class="auswahlKnopf">&#128193; Ordner wählen</button>
       <button id="neuKnopf" class="auswahlKnopf sekundaer" hidden>&#128260; Neu einlesen</button>
       <button id="dateiKnopf" class="auswahlKnopf sekundaer">&#127925; Dateien wählen</button>
-      <button id="jsonKnopf" class="auswahlKnopf sekundaer" hidden>&#128196; lieder.json speichern</button>
-      <button id="jsonDownloadKnopf" class="auswahlKnopf sekundaer" hidden>&#11015;&#65039; lieder.json herunterladen</button>
       <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
       <input id="ordnerInput" type="file" webkitdirectory hidden>
     </div>
@@ -391,8 +389,6 @@
   const dateiKnopf = document.getElementById('dateiKnopf');
   const dateiInput = document.getElementById('dateiInput');
   const ordnerInput = document.getElementById('ordnerInput');
-  const jsonKnopf = document.getElementById('jsonKnopf');
-  const jsonDownloadKnopf = document.getElementById('jsonDownloadKnopf');
   const neuKnopf = document.getElementById('neuKnopf');
   const einstellKnopf = document.getElementById('einstellKnopf');
   const einstellSeite = document.getElementById('einstellSeite');
@@ -653,107 +649,6 @@
     return id3CoverAusLese((a, b) => file.slice(a, b).arrayBuffer());
   }
 
-  async function id3CoverAusUrl(src) {
-    return id3CoverAusLese(async (a, b) => {
-      const antwort = await fetch(src, { headers: { Range: 'bytes=' + a + '-' + (b - 1) } });
-      return antwort.arrayBuffer();
-    });
-  }
-
-  function manifestZuKnoten(d, dirPrefix, wurzel) {
-    const eigenPrefix = wurzel ? '' : dirPrefix;
-    const k = {
-      name: d.name || dirPrefix,
-      handle: null,
-      ordner: [],
-      titel: [],
-      coverHandle: null,
-      coverFile: null,
-      coverSrc: d.cover ? eigenPrefix + d.cover : null
-    };
-    for (const kind of (d.ordner || [])) {
-      k.ordner.push(manifestZuKnoten(kind, eigenPrefix + (kind.name || '') + '/', false));
-    }
-    for (const t of (d.titel || [])) {
-      if (typeof t === 'string') {
-        k.titel.push({ name: t, src: eigenPrefix + t });
-      } else {
-        k.titel.push({ name: t.name, src: eigenPrefix + (t.src || t.name) });
-      }
-    }
-    return k;
-  }
-
-  const CACHE_DB = 'musicplayer-cache';
-  const CACHE_STORE = 'kv';
-
-  function cacheDbOeffnen() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(CACHE_DB, 1);
-      req.onupgradeneeded = () => {
-        req.result.createObjectStore(CACHE_STORE);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function liederJsonInCache(text) {
-    try {
-      const db = await cacheDbOeffnen();
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(CACHE_STORE, 'readwrite');
-        tx.objectStore(CACHE_STORE).put(text, 'lieder.json');
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-    } catch (err) {
-    }
-  }
-
-  async function liederJsonAusCache() {
-    try {
-      const db = await cacheDbOeffnen();
-      return await new Promise((resolve, reject) => {
-        const tx = db.transaction(CACHE_STORE, 'readonly');
-        const req = tx.objectStore(CACHE_STORE).get('lieder.json');
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => reject(req.error);
-      });
-    } catch (err) {
-      return null;
-    }
-  }
-
-  async function ladeManifestModus() {
-    let text = null;
-    let ausNetz = false;
-    try {
-      const antwort = await fetch('lieder.json', { cache: 'no-store' });
-      if (antwort.ok) {
-        text = await antwort.text();
-        ausNetz = true;
-      }
-    } catch (err) {
-    }
-    if (!text) {
-      text = await liederJsonAusCache();
-    }
-    if (!text) return false;
-    let daten;
-    try {
-      daten = JSON.parse(text);
-    } catch (err) {
-      return false;
-    }
-    if (ausNetz) {
-      await liederJsonInCache(text);
-    }
-    wurzel = manifestZuKnoten(daten, '', true);
-    verlauf.length = 0;
-    await zeigeKnoten(wurzel);
-    return true;
-  }
 
   function apicAuslesen(tag, start, groesse, version) {
     let off = start;
@@ -801,10 +696,6 @@
     if (knotenCoverCache.has(k)) {
       return knotenCoverCache.get(k);
     }
-    if (k.coverSrc) {
-      knotenCoverCache.set(k, k.coverSrc);
-      return k.coverSrc;
-    }
     let url = null;
     try {
       const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
@@ -818,18 +709,14 @@
   }
 
   async function trackCoverUrl(eintrag, ordnerCoverUrl) {
-    const key = eintrag.handle || eintrag.file || eintrag.src;
+    const key = eintrag.handle || eintrag.file;
     if (trackCoverCache.has(key)) {
       return trackCoverCache.get(key);
     }
     let url = null;
     try {
-      if (eintrag.src) {
-        url = await id3CoverAusUrl(eintrag.src);
-      } else {
-        const file = eintrag.file || await eintrag.handle.getFile();
-        url = await id3Cover(file);
-      }
+      const file = eintrag.file || await eintrag.handle.getFile();
+      url = await id3Cover(file);
     } catch (err) {
     }
     if (!url) {
@@ -911,56 +798,6 @@
     }
   }
 
-  function knotenZuJson(k) {
-    const d = { name: k.name };
-    if (k.coverHandle) {
-      d.cover = k.coverHandle.name;
-    } else if (k.coverFile) {
-      d.cover = k.coverFile.name;
-    } else if (k.coverSrc) {
-      d.cover = k.coverSrc.split('/').pop();
-    }
-    d.ordner = k.ordner.map(knotenZuJson);
-    d.titel = k.titel.map((t) => t.name);
-    return d;
-  }
-
-  async function liederJsonSchreiben() {
-    if (!wurzel || !wurzel.handle) {
-      status.textContent = 'Speichern geht nur mit Ordnerauswahl – sonst herunterladen.';
-      return;
-    }
-    try {
-      let perm = await wurzel.handle.queryPermission({ mode: 'readwrite' });
-      if (perm !== 'granted') {
-        perm = await wurzel.handle.requestPermission({ mode: 'readwrite' });
-      }
-      if (perm !== 'granted') {
-        status.textContent = 'Schreibzugriff wurde nicht gewährt.';
-        return;
-      }
-      const fileHandle = await wurzel.handle.getFileHandle('lieder.json', { create: true });
-      const writable = await fileHandle.createWritable();
-      await writable.write(JSON.stringify(knotenZuJson(wurzel), null, 2));
-      await writable.close();
-      status.textContent = 'lieder.json wurde im Hauptordner gespeichert.';
-    } catch (err) {
-      status.textContent = 'Speichern fehlgeschlagen: ' + err.message;
-    }
-  }
-
-  function liederJsonHerunterladen() {
-    if (!wurzel) return;
-    const blob = new Blob([JSON.stringify(knotenZuJson(wurzel), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'lieder.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = 'lieder.json heruntergeladen – neben die App legen.';
-  }
-
   function zeigeHaupt() {
     einstellSeite.hidden = true;
     hauptSeite.hidden = false;
@@ -969,8 +806,6 @@
   async function zeigeKnoten(k) {
     knoten = k;
     zeigeHaupt();
-    jsonKnopf.hidden = !wurzel;
-    jsonDownloadKnopf.hidden = !wurzel;
     neuKnopf.hidden = !wurzel;
     titelListe = k.titel;
     aktuellerIndex = -1;
@@ -1025,15 +860,10 @@
     if (index < 0 || index >= titelListe.length) return;
     aktuellerIndex = index;
     const eintrag = titelListe[index];
-    if (eintrag.src) {
-      objektUrlFreigeben();
-      audio.src = eintrag.src;
-    } else {
-      const file = eintrag.file || await eintrag.handle.getFile();
-      objektUrlFreigeben();
-      objektUrl = URL.createObjectURL(file);
-      audio.src = objektUrl;
-    }
+    const file = eintrag.file || await eintrag.handle.getFile();
+    objektUrlFreigeben();
+    objektUrl = URL.createObjectURL(file);
+    audio.src = objektUrl;
     playerTitel.textContent = titelName(eintrag.name);
     playerBar.hidden = false;
     [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
@@ -1156,8 +986,6 @@
     ordnerInput.click();
   }
 
-  jsonKnopf.addEventListener('click', liederJsonSchreiben);
-  jsonDownloadKnopf.addEventListener('click', liederJsonHerunterladen);
   neuKnopf.addEventListener('click', neuEinlesen);
   updateKnopf.addEventListener('click', async () => {
     status.textContent = 'App wird aktualisiert …';
@@ -1221,11 +1049,7 @@
 
   versionInfo.textContent = 'Version: ' + APP_VERSION;
 
-  ladeManifestModus().then((geladen) => {
-    if (!geladen) {
-      gespeichertenOrdnerWiederverwenden();
-    }
-  });
+  gespeichertenOrdnerWiederverwenden();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js');
