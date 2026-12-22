@@ -410,7 +410,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v13';
+  const APP_VERSION = 'musicplayer-v14';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -977,7 +977,7 @@
         const perm = await rootFileHandle.queryPermission({ mode: 'read' });
         if (perm === 'granted') {
           await hauptOrdnerLaden(rootFileHandle);
-          status.textContent = 'Ordner neu eingelesen – ggf. lieder.json speichern.';
+          status.textContent = 'Ordner neu eingelesen.';
           return;
         }
       } catch (err) {
