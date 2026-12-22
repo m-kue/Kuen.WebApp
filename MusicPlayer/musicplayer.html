@@ -126,7 +126,7 @@
     font-size: 0.7rem;
     color: rgba(255, 255, 255, 0.4);
     pointer-events: none;
-    z-index: 10;
+    z-index: 30;
   }
 
   #auswahl {
@@ -446,7 +446,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v19';
+  const APP_VERSION = 'musicplayer-v20';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -1254,7 +1254,7 @@
     return false;
   }
 
-  versionInfo.textContent = 'Version: ' + APP_VERSION;
+  versionInfo.textContent = APP_VERSION.replace('musicplayer-', '');
 
   async function kachelGroesseAnwenden() {
     const g = await idbGet('kachelGroesse');
