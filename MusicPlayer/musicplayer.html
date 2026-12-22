@@ -275,10 +275,11 @@
 
   #playerBar {
     position: fixed;
-    left: 50%;
+    left: 0;
+    right: 0;
     bottom: 12px;
-    transform: translateX(-50%);
-    width: min(96vw, 560px);
+    margin: 0 auto;
+    width: min(96%, 560px);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -445,7 +446,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v18';
+  const APP_VERSION = 'musicplayer-v19';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
