@@ -100,8 +100,13 @@
   }
 
   #versionInfo {
-    font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.5);
+    position: fixed;
+    right: 10px;
+    bottom: 4px;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.4);
+    pointer-events: none;
+    z-index: 10;
   }
 
   #auswahl {
@@ -358,8 +363,8 @@
       <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
       <input id="ordnerInput" type="file" webkitdirectory hidden>
     </div>
+    <button id="updateKnopf" class="auswahlKnopf sekundaer">&#128260; App aktualisieren</button>
     <button id="einstellZurueckKnopf" class="auswahlKnopf sekundaer">&#8592; Zurück</button>
-    <div id="versionInfo"></div>
   </div>
 
   <div id="playerBar" hidden>
@@ -374,6 +379,8 @@
       </div>
     </div>
   </div>
+
+  <div id="versionInfo"></div>
 
   <audio id="audio" preload="metadata"></audio>
 
@@ -392,6 +399,7 @@
   const hauptSeite = document.getElementById('hauptSeite');
   const einstellZurueckKnopf = document.getElementById('einstellZurueckKnopf');
   const versionInfo = document.getElementById('versionInfo');
+  const updateKnopf = document.getElementById('updateKnopf');
   const status = document.getElementById('status');
   const grid = document.getElementById('grid');
   const playerBar = document.getElementById('playerBar');
@@ -1095,6 +1103,21 @@
   jsonKnopf.addEventListener('click', liederJsonSchreiben);
   jsonDownloadKnopf.addEventListener('click', liederJsonHerunterladen);
   neuKnopf.addEventListener('click', neuEinlesen);
+  updateKnopf.addEventListener('click', async () => {
+    status.textContent = 'App wird aktualisiert …';
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (err) {
+    }
+    location.href = location.pathname + '?v=' + Date.now();
+  });
   einstellKnopf.addEventListener('click', () => {
     einstellSeite.hidden = false;
     hauptSeite.hidden = true;
