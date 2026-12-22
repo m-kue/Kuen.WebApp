@@ -99,6 +99,11 @@
     font-weight: 700;
   }
 
+  #versionInfo {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.5);
+  }
+
   #auswahl {
     display: flex;
     gap: 10px;
@@ -317,6 +322,7 @@
       <input id="ordnerInput" type="file" webkitdirectory hidden>
     </div>
     <button id="einstellZurueckKnopf" class="auswahlKnopf sekundaer">&#8592; Zurück</button>
+    <div id="versionInfo"></div>
   </div>
 
   <div id="playerBar" hidden>
@@ -348,6 +354,7 @@
   const einstellSeite = document.getElementById('einstellSeite');
   const hauptSeite = document.getElementById('hauptSeite');
   const einstellZurueckKnopf = document.getElementById('einstellZurueckKnopf');
+  const versionInfo = document.getElementById('versionInfo');
   const status = document.getElementById('status');
   const grid = document.getElementById('grid');
   const playerBar = document.getElementById('playerBar');
@@ -359,6 +366,7 @@
   const weiterTitelKnopf = document.getElementById('weiterTitelKnopf');
   const audio = document.getElementById('audio');
 
+  const APP_VERSION = 'musicplayer-v9';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -1037,6 +1045,8 @@
     } catch (err) {
     }
   }
+
+  versionInfo.textContent = 'Version: ' + APP_VERSION;
 
   ladeManifestModus().then((geladen) => {
     if (!geladen) {
