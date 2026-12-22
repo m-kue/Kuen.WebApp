@@ -19,10 +19,14 @@
     flex-direction: column;
     align-items: center;
     gap: 14px;
-    padding: 16px 16px 110px;
+    padding: 16px 16px 24px;
     font-family: 'Segoe UI', Arial, sans-serif;
     background: #1a1a2e;
     color: #ffffff;
+  }
+
+  body.player-aktiv {
+    padding-bottom: 124px;
   }
 
   #kopf {
@@ -56,8 +60,24 @@
     background: #9b59b6;
   }
 
-  #einstellKnopf {
+  #groessenKnopf {
     margin-left: auto;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+
+  #groessenKnopf:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  #einstellKnopf {
     flex: none;
     width: 44px;
     height: 44px;
@@ -199,6 +219,17 @@
     object-fit: cover;
   }
 
+  #grid.gross .kachelBild {
+    width: 128px;
+    height: 128px;
+    border-radius: 16px;
+    font-size: 4rem;
+  }
+
+  #grid.gross .kachelName {
+    font-size: 1.1rem;
+  }
+
   .kachelName {
     font-size: 1rem;
     font-weight: 600;
@@ -253,8 +284,10 @@
     gap: 12px;
     padding: 10px 14px;
     border-radius: 20px;
-    background: #2c2c4e;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    background: #23233f;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
+    z-index: 20;
   }
 
   #playerCover {
@@ -340,6 +373,7 @@
   <div id="kopf">
     <button id="zurueckKnopf" hidden title="Zurück">&#8592;</button>
     <h1 id="ueberschrift">MusicPlayer</h1>
+    <button id="groessenKnopf" title="Bildgröße umschalten">&#128269;</button>
     <button id="einstellKnopf" title="Einstellungen">&#9881;&#65039;</button>
   </div>
 
@@ -396,6 +430,7 @@
   const einstellZurueckKnopf = document.getElementById('einstellZurueckKnopf');
   const versionInfo = document.getElementById('versionInfo');
   const updateKnopf = document.getElementById('updateKnopf');
+  const groessenKnopf = document.getElementById('groessenKnopf');
   const status = document.getElementById('status');
   const grid = document.getElementById('grid');
   const playerBar = document.getElementById('playerBar');
@@ -410,7 +445,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v16';
+  const APP_VERSION = 'musicplayer-v17';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -607,6 +642,7 @@
     });
     playerTitel.textContent = titelName(eintrag.name);
     playerBar.hidden = false;
+    document.body.classList.add('player-aktiv');
     [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
       kachel.classList.toggle('spielend', kachel.dataset.index === String(idx));
     });
@@ -1014,6 +1050,7 @@
     audio.src = objektUrl;
     playerTitel.textContent = titelName(eintrag.name);
     playerBar.hidden = false;
+    document.body.classList.add('player-aktiv');
     [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
       kachel.classList.toggle('spielend', kachel.dataset.index === String(index));
     });
@@ -1211,7 +1248,19 @@
 
   versionInfo.textContent = 'Version: ' + APP_VERSION;
 
+  async function kachelGroesseAnwenden() {
+    const g = await idbGet('kachelGroesse');
+    grid.classList.toggle('gross', g === 'gross');
+  }
+
+  groessenKnopf.addEventListener('click', async () => {
+    const gross = !grid.classList.contains('gross');
+    grid.classList.toggle('gross', gross);
+    await idbPut('kachelGroesse', gross ? 'gross' : 'normal');
+  });
+
   async function start() {
+    await kachelGroesseAnwenden();
     const geladen = await gespeichertenOrdnerWiederverwenden();
     if (geladen) {
       await playbackWiederherstellen();
