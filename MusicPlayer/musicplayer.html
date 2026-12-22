@@ -366,7 +366,7 @@
   const weiterTitelKnopf = document.getElementById('weiterTitelKnopf');
   const audio = document.getElementById('audio');
 
-  const APP_VERSION = 'musicplayer-v9';
+  const APP_VERSION = 'musicplayer-v10';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -380,6 +380,10 @@
   let objektUrl = null;
   const knotenCoverCache = new WeakMap();
   const trackCoverCache = new WeakMap();
+
+  function istIgnoriert(name) {
+    return name.startsWith('.') || name.startsWith('_');
+  }
 
   function istAudioDatei(name) {
     const n = name.toLowerCase();
@@ -436,6 +440,7 @@
   async function ladeBaum(handle, name) {
     const k = { name: name, handle: handle, ordner: [], titel: [], coverHandle: null };
     for await (const eintrag of handle.values()) {
+      if (istIgnoriert(eintrag.name)) continue;
       if (eintrag.kind === 'directory') {
         k.ordner.push(await ladeBaum(eintrag, eintrag.name));
       } else if (istAudioDatei(eintrag.name)) {
@@ -460,6 +465,7 @@
     for (const f of dateien) {
       const teile = (f.webkitRelativePath || f.name).split('/').filter(Boolean);
       if (teile.length === 0) continue;
+      if (teile.some((t) => istIgnoriert(t))) continue;
       if (!wurzelKnoten.name) wurzelKnoten.name = teile[0];
       let k = wurzelKnoten;
       for (let i = 1; i < teile.length; i++) {
