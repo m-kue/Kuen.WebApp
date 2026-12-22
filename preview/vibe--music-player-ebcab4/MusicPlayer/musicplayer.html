@@ -445,7 +445,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v17';
+  const APP_VERSION = 'musicplayer-v18';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -1091,10 +1091,15 @@
 
   async function hauptOrdnerLaden(handle) {
     status.textContent = 'Ordnerbaum wird eingelesen …';
-    progressAnzeigen();
+    progressAnzeigen('Ordner werden gezählt …');
     let wurzelNeu;
     try {
       const gesamt = Math.max(1, await zaehleEintraege(handle));
+      if (gesamt < 5) {
+        progressAusblenden();
+      } else {
+        progressAnzeigen('Einlesen …');
+      }
       const ctx = { aktuell: 0, total: gesamt, cb: progressAktualisieren };
       wurzelNeu = await ladeBaum(handle, handle.name, ctx);
     } finally {
@@ -1130,7 +1135,9 @@
       status.textContent = 'Keine Dateien gefunden.';
       return;
     }
-    progressAnzeigen();
+    if (dateien.length >= 5) {
+      progressAnzeigen('Einlesen …');
+    }
     const ctx = { aktuell: 0, total: Math.max(1, dateien.length), cb: progressAktualisieren };
     wurzel = ladeBaumAusDateien(dateien, ctx);
     idbPut('baum', baumSnapshot(wurzel));
