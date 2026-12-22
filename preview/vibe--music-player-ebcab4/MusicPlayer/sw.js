@@ -1,4 +1,4 @@
-const CACHE = 'musicplayer-v7';
+const CACHE = 'musicplayer-v8';
 const DATEIEN = [
   './musicplayer.html',
   './manifest.webmanifest',
