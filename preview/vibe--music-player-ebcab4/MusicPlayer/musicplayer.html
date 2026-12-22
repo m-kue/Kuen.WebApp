@@ -410,7 +410,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v14';
+  const APP_VERSION = 'musicplayer-v15';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -495,6 +495,123 @@
     } catch (err) {
       return null;
     }
+  }
+
+  const CACHE_DB = 'musicplayer-cache';
+  const CACHE_STORE = 'kv';
+
+  function cacheDbOeffnen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(CACHE_DB, 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(CACHE_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPut(key, wert) {
+    try {
+      const db = await cacheDbOeffnen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(CACHE_STORE, 'readwrite');
+        tx.objectStore(CACHE_STORE).put(wert, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+    }
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await cacheDbOeffnen();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CACHE_STORE, 'readonly');
+        const req = tx.objectStore(CACHE_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function baumSnapshot(k) {
+    return {
+      name: k.name,
+      cover: k.coverHandle ? k.coverHandle.name : (k.coverFile ? k.coverFile.name : null),
+      ordner: k.ordner.map(baumSnapshot),
+      titel: k.titel.map((t) => t.name)
+    };
+  }
+
+  function snapshotZuKnoten(snap) {
+    return {
+      name: snap.name,
+      handle: null,
+      ordner: (snap.ordner || []).map(snapshotZuKnoten),
+      titel: (snap.titel || []).map((n) => ({ name: n, handle: null })),
+      coverHandle: snap.cover ? { name: snap.cover } : null,
+      coverFile: null
+    };
+  }
+
+  function aktuellerPfadNamen() {
+    const pfad = verlauf.map((k) => k.name);
+    if (knoten && knoten !== wurzel) pfad.push(knoten.name);
+    return pfad;
+  }
+
+  async function playbackSpeichern() {
+    if (aktuellerIndex < 0 || !titelListe[aktuellerIndex]) return;
+    const eintrag = titelListe[aktuellerIndex];
+    if (!eintrag.handle && !eintrag.file) return;
+    await idbPut('playback', {
+      pfad: aktuellerPfadNamen(),
+      titel: eintrag.name,
+      zeit: audio.currentTime,
+      playing: !audio.paused
+    });
+  }
+
+  async function playbackWiederherstellen() {
+    const data = await idbGet('playback');
+    if (!data || !wurzel) return;
+    let k = wurzel;
+    const stapel = [];
+    for (const name of (data.pfad || [])) {
+      const kind = k.ordner.find((o) => o.name === name);
+      if (!kind) return;
+      stapel.push(k);
+      k = kind;
+    }
+    const idx = k.titel.findIndex((t) => t.name === data.titel);
+    if (idx < 0) return;
+    verlauf.length = 0;
+    stapel.forEach((st) => verlauf.push(st));
+    await zeigeKnoten(k);
+    aktuellerIndex = idx;
+    const eintrag = titelListe[idx];
+    if (!eintrag.handle && !eintrag.file) return;
+    const file = eintrag.file || await eintrag.handle.getFile();
+    objektUrlFreigeben();
+    objektUrl = URL.createObjectURL(file);
+    audio.src = objektUrl;
+    audio.addEventListener('loadedmetadata', function einmal() {
+      audio.removeEventListener('loadedmetadata', einmal);
+      if (isFinite(data.zeit) && data.zeit > 0) {
+        audio.currentTime = data.zeit;
+      }
+    });
+    playerTitel.textContent = titelName(eintrag.name);
+    playerBar.hidden = false;
+    [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
+      kachel.classList.toggle('spielend', kachel.dataset.index === String(idx));
+    });
+    const zeit = isFinite(data.zeit) ? data.zeit : 0;
+    status.textContent = 'Fortsetzen bei ' + Math.floor(zeit / 60) + ':' + String(Math.floor(zeit % 60)).padStart(2, '0') + ' – Play drücken.';
   }
 
   async function zaehleEintraege(handle) {
@@ -860,6 +977,11 @@
     if (index < 0 || index >= titelListe.length) return;
     aktuellerIndex = index;
     const eintrag = titelListe[index];
+    if (!eintrag.handle && !eintrag.file) {
+      status.textContent = 'Bitte zuerst über das Zahnrad den Ordner wählen bzw. berechtigen.';
+      aktuellerIndex = -1;
+      return;
+    }
     const file = eintrag.file || await eintrag.handle.getFile();
     objektUrlFreigeben();
     objektUrl = URL.createObjectURL(file);
@@ -916,6 +1038,7 @@
       progressAusblenden();
     }
     wurzel = wurzelNeu;
+    idbPut('baum', baumSnapshot(wurzel));
     verlauf.length = 0;
     await zeigeKnoten(wurzel);
   }
@@ -947,6 +1070,7 @@
     progressAnzeigen();
     const ctx = { aktuell: 0, total: Math.max(1, dateien.length), cb: progressAktualisieren };
     wurzel = ladeBaumAusDateien(dateien, ctx);
+    idbPut('baum', baumSnapshot(wurzel));
     progressAusblenden();
     verlauf.length = 0;
     zeigeKnoten(wurzel);
@@ -1020,6 +1144,16 @@
   audio.addEventListener('play', () => { playKnopf.innerHTML = '&#10074;&#10074;'; });
   audio.addEventListener('pause', () => { playKnopf.innerHTML = '&#9654;'; });
   audio.addEventListener('ended', naechster);
+  audio.addEventListener('pause', playbackSpeichern);
+  let letzterPlaybackSave = 0;
+  audio.addEventListener('timeupdate', () => {
+    const jetzt = Date.now();
+    if (jetzt - letzterPlaybackSave > 5000) {
+      letzterPlaybackSave = jetzt;
+      playbackSpeichern();
+    }
+  });
+  window.addEventListener('beforeunload', playbackSpeichern);
 
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
@@ -1030,10 +1164,10 @@
 
   async function gespeichertenOrdnerWiederverwenden() {
     if (!('showDirectoryPicker' in window)) {
-      return;
+      return false;
     }
     const handle = await handleLaden();
-    if (!handle) return;
+    if (!handle) return false;
     try {
       const perm = await handle.queryPermission({ mode: 'read' });
       if (perm === 'prompt') {
@@ -1042,14 +1176,29 @@
       if (perm === 'granted') {
         rootFileHandle = handle;
         await hauptOrdnerLaden(handle);
+        return true;
       }
     } catch (err) {
     }
+    return false;
   }
 
   versionInfo.textContent = 'Version: ' + APP_VERSION;
 
-  gespeichertenOrdnerWiederverwenden();
+  async function start() {
+    const geladen = await gespeichertenOrdnerWiederverwenden();
+    if (geladen) {
+      await playbackWiederherstellen();
+    } else {
+      const snap = await idbGet('baum');
+      if (snap) {
+        wurzel = snapshotZuKnoten(snap);
+        verlauf.length = 0;
+        await zeigeKnoten(wurzel);
+      }
+    }
+  }
+  start();
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js');
