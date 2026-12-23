@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a2e">
+<link rel="manifest" href="manifest.webmanifest">
+<title>MusicPlayer</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 16px 24px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1a1a2e;
+    color: #ffffff;
+  }
+
+  body.player-aktiv {
+    padding-bottom: 124px;
+  }
+
+  #kopf {
+    width: min(94vw, 560px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #kopf h1 {
+    font-size: clamp(1.3rem, 6vw, 2rem);
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #zurueckKnopf {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background: #8e44ad;
+    color: #ffffff;
+    font-size: 1.6rem;
+    cursor: pointer;
+  }
+
+  #zurueckKnopf:hover {
+    background: #9b59b6;
+  }
+
+  #groessenKnopf {
+    margin-left: auto;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+
+  #groessenKnopf:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  #einstellKnopf {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 1.25rem;
+    cursor: pointer;
+  }
+
+  #einstellKnopf:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  #hauptSeite {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  #hauptSeite[hidden],
+  #einstellSeite[hidden] {
+    display: none;
+  }
+
+  #einstellSeite {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding-top: 12px;
+  }
+
+  #einstellSeite h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+  }
+
+  #versionInfo {
+    position: fixed;
+    right: 10px;
+    bottom: 4px;
+    font-size: 0.7rem;
+    color: rgba(255, 255, 255, 0.4);
+    pointer-events: none;
+    z-index: 30;
+  }
+
+  #auswahl {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .auswahlKnopf {
+    font-size: 1.05rem;
+    font-weight: 600;
+    padding: 14px 26px;
+    border: none;
+    border-radius: 999px;
+    background: #8e44ad;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .auswahlKnopf:hover {
+    background: #9b59b6;
+  }
+
+  .auswahlKnopf.sekundaer {
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    background: transparent;
+  }
+
+  .auswahlKnopf.sekundaer:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  #status {
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.7);
+    text-align: center;
+    min-height: 1.2em;
+  }
+
+  #grid {
+    width: min(94vw, 560px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .kachel {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .kachel:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  .kachel:active {
+    transform: scale(0.96);
+  }
+
+  .kachel.spielend {
+    background: #8e44ad;
+  }
+
+  .kachelBild {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #2c2c4e;
+    font-size: 2rem;
+    flex: none;
+  }
+
+  .kachelBild img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #grid.gross .kachelBild {
+    width: 128px;
+    height: 128px;
+    border-radius: 16px;
+    font-size: 4rem;
+  }
+
+  #grid.gross .kachelName {
+    font-size: 1.1rem;
+  }
+
+  .kachelName {
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    line-height: 1.3;
+  }
+
+  #progressWrap {
+    width: min(94vw, 560px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #progressWrap[hidden] {
+    display: none;
+  }
+
+  #progressText {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.75);
+    text-align: center;
+  }
+
+  #progressSchiene {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+
+  #progressBalken {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: #9b59b6;
+    transition: width 0.2s ease;
+  }
+
+  #playerBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    margin: 0 auto;
+    width: min(96%, 560px);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 20px;
+    background: #23233f;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
+    z-index: 20;
+  }
+
+  #playerCover {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #8e44ad;
+    flex: none;
+    display: none;
+  }
+
+  #playerCover.sichtbar {
+    display: block;
+  }
+
+  #playerCoverPlatzhalter {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    background: #8e44ad;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    flex: none;
+  }
+
+  #playerMitte {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  #playerTitel {
+    font-size: 0.95rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #playerKnopfe {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .steuerKnopf {
+    width: 52px;
+    height: 52px;
+    border: none;
+    border-radius: 50%;
+    background: #8e44ad;
+    color: #ffffff;
+    font-size: 1.35rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .steuerKnopf:hover {
+    background: #9b59b6;
+  }
+
+  #playKnopf {
+    width: 64px;
+    height: 64px;
+    font-size: 1.7rem;
+    background: #16a085;
+  }
+
+  #playKnopf:hover {
+    background: #1abc9c;
+  }
+</style>
+</head>
+<body>
+  <div id="kopf">
+    <button id="zurueckKnopf" hidden title="Zurück">&#8592;</button>
+    <h1 id="ueberschrift">MusicPlayer</h1>
+    <button id="groessenKnopf" title="Bildgröße umschalten">&#128269;</button>
+    <button id="einstellKnopf" title="Einstellungen">&#9881;&#65039;</button>
+  </div>
+
+  <div id="hauptSeite">
+    <div id="status">Musik-Ordner über das Zahnrad oben rechts auswählen.</div>
+    <div id="progressWrap" hidden>
+      <div id="progressText">Einlesen …</div>
+      <div id="progressSchiene"><div id="progressBalken"></div></div>
+    </div>
+    <main id="grid"></main>
+  </div>
+
+  <div id="einstellSeite" hidden>
+    <h2>Einstellungen</h2>
+    <div id="auswahl">
+      <button id="ordnerKnopf" class="auswahlKnopf">&#128193; Ordner wählen</button>
+      <button id="neuKnopf" class="auswahlKnopf sekundaer" hidden>&#128260; Neu einlesen</button>
+      <button id="dateiKnopf" class="auswahlKnopf sekundaer">&#127925; Dateien wählen</button>
+      <input id="dateiInput" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
+      <input id="ordnerInput" type="file" webkitdirectory hidden>
+    </div>
+    <button id="updateKnopf" class="auswahlKnopf sekundaer">&#128260; App aktualisieren</button>
+    <button id="einstellZurueckKnopf" class="auswahlKnopf sekundaer">&#8592; Zurück</button>
+  </div>
+
+  <div id="playerBar" hidden>
+    <img id="playerCover" alt="">
+    <div id="playerCoverPlatzhalter">&#127925;</div>
+    <div id="playerMitte">
+      <div id="playerTitel">–</div>
+      <div id="playerKnopfe">
+        <button id="zurueckTitelKnopf" class="steuerKnopf" title="Vorheriger Titel">&#9198;</button>
+        <button id="playKnopf" class="steuerKnopf" title="Abspielen/Pause">&#9654;</button>
+        <button id="weiterTitelKnopf" class="steuerKnopf" title="Nächster Titel">&#9197;</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="versionInfo"></div>
+
+  <audio id="audio" preload="metadata"></audio>
+
+<script>
+  const zurueckKnopf = document.getElementById('zurueckKnopf');
+  const ueberschrift = document.getElementById('ueberschrift');
+  const ordnerKnopf = document.getElementById('ordnerKnopf');
+  const dateiKnopf = document.getElementById('dateiKnopf');
+  const dateiInput = document.getElementById('dateiInput');
+  const ordnerInput = document.getElementById('ordnerInput');
+  const neuKnopf = document.getElementById('neuKnopf');
+  const einstellKnopf = document.getElementById('einstellKnopf');
+  const einstellSeite = document.getElementById('einstellSeite');
+  const hauptSeite = document.getElementById('hauptSeite');
+  const einstellZurueckKnopf = document.getElementById('einstellZurueckKnopf');
+  const versionInfo = document.getElementById('versionInfo');
+  const updateKnopf = document.getElementById('updateKnopf');
+  const groessenKnopf = document.getElementById('groessenKnopf');
+  const status = document.getElementById('status');
+  const grid = document.getElementById('grid');
+  const playerBar = document.getElementById('playerBar');
+  const playerCover = document.getElementById('playerCover');
+  const playerCoverPlatzhalter = document.getElementById('playerCoverPlatzhalter');
+  const playerTitel = document.getElementById('playerTitel');
+  const playKnopf = document.getElementById('playKnopf');
+  const zurueckTitelKnopf = document.getElementById('zurueckTitelKnopf');
+  const weiterTitelKnopf = document.getElementById('weiterTitelKnopf');
+  const audio = document.getElementById('audio');
+  const progressWrap = document.getElementById('progressWrap');
+  const progressText = document.getElementById('progressText');
+  const progressBalken = document.getElementById('progressBalken');
+
+  const APP_VERSION = 'musicplayer-v21';
+  const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
+  const DB_NAME = 'musicplayer';
+  const DB_STORE = 'handles';
+
+  let wurzel = null;
+  let rootFileHandle = null;
+  let knoten = null;
+  const verlauf = [];
+  let titelListe = [];
+  let aktuellerIndex = -1;
+  let objektUrl = null;
+  const knotenCoverCache = new WeakMap();
+  const trackCoverCache = new WeakMap();
+
+  function progressAnzeigen(label) {
+    progressWrap.hidden = false;
+    progressText.textContent = label || 'Einlesen …';
+    progressBalken.style.width = '0%';
+  }
+
+  function progressAktualisieren(aktuell, total) {
+    const anteil = total > 0 ? Math.min(100, Math.round((aktuell / total) * 100)) : 100;
+    progressBalken.style.width = anteil + '%';
+    progressText.textContent = 'Einlesen … ' + aktuell + ' / ' + total;
+  }
+
+  function progressAusblenden() {
+    progressWrap.hidden = true;
+  }
+
+  function istIgnoriert(name) {
+    return name.startsWith('.') || name.startsWith('_');
+  }
+
+  function istAudioDatei(name) {
+    const n = name.toLowerCase();
+    return ERWEITERUNGEN.some((e) => n.endsWith(e));
+  }
+
+  function istCoverDatei(name) {
+    const n = name.toLowerCase();
+    return n === 'cover.jpg' || n === 'cover.jpeg' || n === 'cover.png';
+  }
+
+  function titelName(name) {
+    return name.replace(/\.[^.]+$/, '');
+  }
+
+  function dbOeffnen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function handleSpeichern(handle) {
+    try {
+      const db = await dbOeffnen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(handle, 'ordner');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+    }
+  }
+
+  async function handleLaden() {
+    try {
+      const db = await dbOeffnen();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get('ordner');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  const CACHE_DB = 'musicplayer-cache';
+  const CACHE_STORE = 'kv';
+
+  function cacheDbOeffnen() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(CACHE_DB, 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore(CACHE_STORE);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPut(key, wert) {
+    try {
+      const db = await cacheDbOeffnen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(CACHE_STORE, 'readwrite');
+        tx.objectStore(CACHE_STORE).put(wert, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+    }
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await cacheDbOeffnen();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CACHE_STORE, 'readonly');
+        const req = tx.objectStore(CACHE_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function snapshotEintraege(snap) {
+    let n = (snap.titel || []).length;
+    for (const o of (snap.ordner || [])) {
+      n += 1 + snapshotEintraege(o);
+    }
+    return n;
+  }
+
+  const COVER_CACHE = 'musicplayer-covers';
+
+  async function coverBlobAusCache(key) {
+    try {
+      if (!window.caches) return null;
+      const cache = await caches.open(COVER_CACHE);
+      const antwort = await cache.match('cover/' + key);
+      return antwort ? await antwort.blob() : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function coverBlobInCache(key, blob) {
+    try {
+      const cache = await caches.open(COVER_CACHE);
+      await cache.put('cover/' + key, new Response(blob));
+    } catch (err) {
+    }
+  }
+
+  function baumSnapshot(k) {
+    return {
+      name: k.name,
+      cover: k.coverHandle ? k.coverHandle.name : (k.coverFile ? k.coverFile.name : null),
+      ordner: k.ordner.map(baumSnapshot),
+      titel: k.titel.map((t) => t.name)
+    };
+  }
+
+  function snapshotZuKnoten(snap) {
+    return {
+      name: snap.name,
+      handle: null,
+      ordner: (snap.ordner || []).map(snapshotZuKnoten),
+      titel: (snap.titel || []).map((n) => ({ name: n, handle: null })),
+      coverHandle: snap.cover ? { name: snap.cover } : null,
+      coverFile: null
+    };
+  }
+
+  function aktuellerPfadNamen() {
+    const pfad = verlauf.map((k) => k.name);
+    if (knoten && knoten !== wurzel) pfad.push(knoten.name);
+    return pfad;
+  }
+
+  async function playbackSpeichern() {
+    if (aktuellerIndex < 0 || !titelListe[aktuellerIndex]) return;
+    const eintrag = titelListe[aktuellerIndex];
+    if (!eintrag.handle && !eintrag.file) return;
+    await idbPut('playback', {
+      pfad: aktuellerPfadNamen(),
+      titel: eintrag.name,
+      zeit: audio.currentTime,
+      playing: !audio.paused
+    });
+  }
+
+  async function playbackWiederherstellen() {
+    const data = await idbGet('playback');
+    if (!data || !wurzel) return false;
+    let k = wurzel;
+    const stapel = [];
+    for (const name of (data.pfad || [])) {
+      const kind = k.ordner.find((o) => o.name === name);
+      if (!kind) return false;
+      stapel.push(k);
+      k = kind;
+    }
+    const idx = k.titel.findIndex((t) => t.name === data.titel);
+    if (idx < 0) return false;
+    verlauf.length = 0;
+    stapel.forEach((st) => verlauf.push(st));
+    await zeigeKnoten(k);
+    aktuellerIndex = idx;
+    const eintrag = titelListe[idx];
+    if (!eintrag.handle && !eintrag.file) return false;
+    const file = eintrag.file || await eintrag.handle.getFile();
+    objektUrlFreigeben();
+    objektUrl = URL.createObjectURL(file);
+    audio.src = objektUrl;
+    audio.addEventListener('loadedmetadata', function einmal() {
+      audio.removeEventListener('loadedmetadata', einmal);
+      if (isFinite(data.zeit) && data.zeit > 0) {
+        audio.currentTime = data.zeit;
+      }
+    });
+    playerTitel.textContent = titelName(eintrag.name);
+    playerBar.hidden = false;
+    document.body.classList.add('player-aktiv');
+    [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
+      kachel.classList.toggle('spielend', kachel.dataset.index === String(idx));
+    });
+    const zeit = isFinite(data.zeit) ? data.zeit : 0;
+    status.textContent = 'Fortsetzen bei ' + Math.floor(zeit / 60) + ':' + String(Math.floor(zeit % 60)).padStart(2, '0') + ' – Play drücken.';
+    return true;
+  }
+
+  async function zaehleEintraege(handle) {
+    let n = 0;
+    for await (const eintrag of handle.values()) {
+      if (istIgnoriert(eintrag.name)) continue;
+      n++;
+      if (eintrag.kind === 'directory') {
+        n += await zaehleEintraege(eintrag);
+      }
+    }
+    return n;
+  }
+
+  async function ladeBaum(handle, name, ctx) {
+    const k = { name: name, handle: handle, ordner: [], titel: [], coverHandle: null };
+    for await (const eintrag of handle.values()) {
+      if (istIgnoriert(eintrag.name)) continue;
+      if (eintrag.kind === 'directory') {
+        k.ordner.push(await ladeBaum(eintrag, eintrag.name, ctx));
+      } else if (istAudioDatei(eintrag.name)) {
+        k.titel.push({ name: eintrag.name, handle: eintrag });
+      } else if (istCoverDatei(eintrag.name) && !k.coverHandle) {
+        k.coverHandle = eintrag;
+      }
+      if (ctx) {
+        ctx.aktuell++;
+        ctx.cb(ctx.aktuell, ctx.total);
+      }
+    }
+    k.ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.titel.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return k;
+  }
+
+  function sortKnotenRekursiv(k) {
+    k.ordner.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.titel.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    k.ordner.forEach(sortKnotenRekursiv);
+  }
+
+  function ladeBaumAusDateien(dateien, ctx) {
+    const wurzelKnoten = { name: '', handle: null, ordner: [], titel: [], coverHandle: null, coverFile: null };
+    for (const f of dateien) {
+      if (ctx) {
+        ctx.aktuell++;
+        ctx.cb(ctx.aktuell, ctx.total);
+      }
+      const teile = (f.webkitRelativePath || f.name).split('/').filter(Boolean);
+      if (teile.length === 0) continue;
+      if (teile.some((t) => istIgnoriert(t))) continue;
+      if (!wurzelKnoten.name) wurzelKnoten.name = teile[0];
+      let k = wurzelKnoten;
+      for (let i = 1; i < teile.length; i++) {
+        const name = teile[i];
+        if (i === teile.length - 1) {
+          if (istAudioDatei(name)) {
+            k.titel.push({ name: name, file: f });
+          } else if (istCoverDatei(name) && !k.coverFile) {
+            k.coverFile = f;
+          }
+        } else {
+          let kind = k.ordner.find((o) => o.name === name);
+          if (!kind) {
+            kind = { name: name, handle: null, ordner: [], titel: [], coverHandle: null, coverFile: null };
+            k.ordner.push(kind);
+          }
+          k = kind;
+        }
+      }
+    }
+    sortKnotenRekursiv(wurzelKnoten);
+    return wurzelKnoten;
+  }
+
+  function syncsafe(dv, offset) {
+    return ((dv.getUint8(offset) & 0x7f) << 21) |
+           ((dv.getUint8(offset + 1) & 0x7f) << 14) |
+           ((dv.getUint8(offset + 2) & 0x7f) << 7) |
+           (dv.getUint8(offset + 3) & 0x7f);
+  }
+
+  function ascii(buf, offset, laenge) {
+    let s = '';
+    for (let i = 0; i < laenge; i++) {
+      s += String.fromCharCode(buf[offset + i]);
+    }
+    return s;
+  }
+
+  function bildTyp(buf, offset, laenge) {
+    if (laenge >= 3 && buf[offset] === 0xff && buf[offset + 1] === 0xd8 && buf[offset + 2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (laenge >= 8 && buf[offset] === 0x89 && buf[offset + 1] === 0x50 && buf[offset + 2] === 0x4e && buf[offset + 3] === 0x47) {
+      return 'image/png';
+    }
+    if (laenge >= 6 && buf[offset] === 0x47 && buf[offset + 1] === 0x49 && buf[offset + 2] === 0x46) {
+      return 'image/gif';
+    }
+    return 'image/jpeg';
+  }
+
+  async function id3CoverAusLese(lese) {
+    try {
+      const kopfPuffer = await lese(0, 10);
+      if (kopfPuffer.byteLength < 10) return null;
+      const kopf = new DataView(kopfPuffer);
+      if (ascii(new Uint8Array(kopfPuffer), 0, 3) !== 'ID3') return null;
+      const version = kopf.getUint8(3);
+      if (version < 2 || version > 4) return null;
+      const flags = kopf.getUint8(5);
+      const tagGroesse = syncsafe(kopf, 6);
+      let start = 10;
+      if (flags & 0x40) {
+        const extPuffer = await lese(10, 20);
+        if (extPuffer.byteLength < 10) return null;
+        const ext = new DataView(extPuffer);
+        const extGroesse = version === 4 ? syncsafe(ext, 0) : ext.getUint32(0);
+        start = 10 + extGroesse;
+      }
+      const tagPuffer = await lese(start, start + tagGroesse);
+      const tag = new Uint8Array(tagPuffer);
+      const dv = new DataView(tagPuffer);
+      let off = 0;
+      const rahmenKopf = version === 2 ? 6 : 10;
+      while (off + rahmenKopf <= tag.length) {
+        let id, koerperStart, koerperGroesse;
+        if (version === 2) {
+          id = ascii(tag, off, 3);
+          koerperGroesse = (tag[off + 3] << 16) | (tag[off + 4] << 8) | tag[off + 5];
+          koerperStart = off + 6;
+        } else {
+          id = ascii(tag, off, 4);
+          if (id.charCodeAt(0) === 0) break;
+          koerperGroesse = version === 4 ? syncsafe(dv, off + 4) : dv.getUint32(off + 4);
+          koerperStart = off + 10;
+        }
+        if (koerperGroesse <= 0 || koerperStart + koerperGroesse > tag.length) break;
+        if ((version === 2 && id === 'PIC') || (version > 2 && id === 'APIC')) {
+          const bild = apicAuslesen(tag, koerperStart, koerperGroesse, version);
+          if (bild) return bild;
+        }
+        off = koerperStart + koerperGroesse;
+      }
+    } catch (err) {
+    }
+    return null;
+  }
+
+  async function id3Cover(file) {
+    return id3CoverAusLese((a, b) => file.slice(a, b).arrayBuffer());
+  }
+
+
+  function apicAuslesen(tag, start, groesse, version) {
+    let off = start;
+    let mime = '';
+    let encoding = 0;
+    if (version === 2) {
+      const format = ascii(tag, off, 3);
+      mime = format === 'PNG' ? 'image/png' : 'image/jpeg';
+      off += 3;
+    } else {
+      encoding = tag[off];
+      off += 1;
+      if (encoding <= 1) {
+        const ende = tag.indexOf(0, off);
+        if (ende < 0) return null;
+        mime = ascii(tag, off, ende - off).toLowerCase();
+        off = ende + 1;
+      } else {
+        while (off + 1 < tag.length && !(tag[off] === 0 && tag[off + 1] === 0)) {
+          off += 2;
+        }
+        off += 2;
+      }
+    }
+    off += 1;
+    if (encoding <= 1) {
+      const descEnde = tag.indexOf(0, off);
+      if (descEnde < 0) return null;
+      off = descEnde + 1;
+    } else {
+      while (off + 1 < tag.length && !(tag[off] === 0 && tag[off + 1] === 0)) {
+        off += 2;
+      }
+      off += 2;
+    }
+    const rest = groesse - (off - start);
+    if (rest <= 0) return null;
+    if (mime.indexOf('image/') !== 0) {
+      mime = bildTyp(tag, off, rest);
+    }
+    return URL.createObjectURL(new Blob([tag.slice(off, off + rest)], { type: mime }));
+  }
+
+  async function knotenCoverUrl(k, prefix) {
+    if (knotenCoverCache.has(k)) {
+      return knotenCoverCache.get(k);
+    }
+    const cacheKey = (prefix || '') + '|' + k.name + '|' + (k.coverHandle ? k.coverHandle.name : (k.coverFile ? k.coverFile.name : ''));
+    let url = null;
+    const blob = await coverBlobAusCache(cacheKey);
+    if (blob) {
+      url = URL.createObjectURL(blob);
+    } else {
+      try {
+        const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
+        if (file) {
+          url = await bildHerunterskalieren(URL.createObjectURL(file), 256);
+          try {
+            const antwort = await fetch(url);
+            await coverBlobInCache(cacheKey, await antwort.blob());
+          } catch (err) {
+          }
+        }
+      } catch (err) {
+      }
+    }
+    knotenCoverCache.set(k, url);
+    return url;
+  }
+
+  async function trackCoverUrl(eintrag, ordnerCoverUrl, prefix) {
+    const key = eintrag.handle || eintrag.file;
+    if (trackCoverCache.has(key)) {
+      return trackCoverCache.get(key);
+    }
+    let url = null;
+    try {
+      const file = eintrag.file || await eintrag.handle.getFile();
+      const cacheKey = (prefix || '') + '|' + eintrag.name + '|' + file.size + ':' + file.lastModified;
+      const blob = await coverBlobAusCache(cacheKey);
+      if (blob) {
+        url = URL.createObjectURL(blob);
+      } else {
+        const roh = await id3Cover(file);
+        if (roh) {
+          url = await bildHerunterskalieren(roh, 256);
+          try {
+            const antwort = await fetch(url);
+            await coverBlobInCache(cacheKey, await antwort.blob());
+          } catch (err) {
+          }
+        }
+      }
+    } catch (err) {
+    }
+    if (!url) {
+      url = ordnerCoverUrl || null;
+    }
+    trackCoverCache.set(key, url);
+    return url;
+  }
+
+  function kachelErzeugen(name, bildUrl, platzhalter, onClick) {
+    const kachel = document.createElement('button');
+    kachel.className = 'kachel';
+    const bild = document.createElement('span');
+    bild.className = 'kachelBild';
+    if (bildUrl) {
+      const img = document.createElement('img');
+      img.src = bildUrl;
+      img.alt = '';
+      bild.appendChild(img);
+    } else {
+      bild.textContent = platzhalter;
+    }
+    const label = document.createElement('span');
+    label.className = 'kachelName';
+    label.textContent = name;
+    kachel.appendChild(bild);
+    kachel.appendChild(label);
+    kachel.addEventListener('click', onClick);
+    return { kachel: kachel, bild: bild };
+  }
+
+  function kachelBildAktualisieren(bild, url) {
+    if (!url) return;
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.onload = () => {
+      bild.textContent = '';
+      bild.appendChild(img);
+    };
+  }
+
+  let aktiveCover = 0;
+  const coverWarteschlange = [];
+
+  async function bildHerunterskalieren(url, max) {
+    try {
+      const antwort = await fetch(url);
+      const bmp = await createImageBitmap(await antwort.blob());
+      const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale >= 1) {
+        bmp.close();
+        return url;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+      if (!blob) return url;
+      const neu = URL.createObjectURL(blob);
+      URL.revokeObjectURL(url);
+      return neu;
+    } catch (err) {
+      return url;
+    }
+  }
+
+  function coverLaden(load) {
+    if (aktiveCover >= 8) {
+      coverWarteschlange.push(load);
+      return;
+    }
+    aktiveCover++;
+    Promise.resolve()
+      .then(load)
+      .catch(() => {})
+      .finally(() => {
+        aktiveCover--;
+        const naechste = coverWarteschlange.shift();
+        if (naechste) coverLaden(naechste);
+      });
+  }
+
+  const coverObserver = ('IntersectionObserver' in window)
+    ? new IntersectionObserver((eintraege) => {
+        for (const e of eintraege) {
+          if (e.isIntersecting) {
+            coverObserver.unobserve(e.target);
+            if (e.target._ladeCover) e.target._ladeCover();
+          }
+        }
+      }, { rootMargin: '300px' })
+    : null;
+
+  function coverLazy(kachel, load) {
+    kachel._ladeCover = () => coverLaden(load);
+    if (coverObserver) {
+      coverObserver.observe(kachel);
+    } else {
+      kachel._ladeCover();
+    }
+  }
+
+  function zeigeHaupt() {
+    einstellSeite.hidden = true;
+    hauptSeite.hidden = false;
+  }
+
+  async function zeigeKnoten(k) {
+    knoten = k;
+    idbPut('ansicht', aktuellerPfadNamen());
+    zeigeHaupt();
+    neuKnopf.hidden = !wurzel;
+    titelListe = k.titel;
+    aktuellerIndex = -1;
+    ueberschrift.textContent = k === wurzel ? 'MusicPlayer' : k.name;
+    zurueckKnopf.hidden = verlauf.length === 0;
+    grid.innerHTML = '';
+    const prefix = aktuellerPfadNamen().join('/');
+    let ordnerCover = null;
+    try {
+      ordnerCover = await knotenCoverUrl(k, prefix);
+    } catch (err) {
+    }
+    for (const kind of k.ordner) {
+      const tile = kachelErzeugen(kind.name, null, '\uD83D\uDCC1', () => {
+        verlauf.push(k);
+        zeigeKnoten(kind);
+      });
+      grid.appendChild(tile.kachel);
+      coverLazy(tile.kachel, () =>
+        knotenCoverUrl(kind, prefix + '/' + kind.name).then((url) => kachelBildAktualisieren(tile.bild, url)));
+    }
+    k.titel.forEach((eintrag, i) => {
+      const tile = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
+      tile.kachel.dataset.index = String(i);
+      grid.appendChild(tile.kachel);
+      coverLazy(tile.kachel, () =>
+        trackCoverUrl(eintrag, ordnerCover, prefix).then((url) => kachelBildAktualisieren(tile.bild, url)));
+    });
+    const gesamtTitel = k.titel.length;
+    const gesamtOrdner = k.ordner.length;
+    if (gesamtTitel === 0 && gesamtOrdner === 0) {
+      status.textContent = 'In diesem Ordner wurde nichts gefunden.';
+    } else {
+      status.textContent = gesamtOrdner + ' Ordner, ' + gesamtTitel + ' Titel.';
+    }
+  }
+
+  function zurueck() {
+    const parent = verlauf.pop();
+    if (parent) {
+      zeigeKnoten(parent);
+    }
+  }
+
+  function objektUrlFreigeben() {
+    if (objektUrl) {
+      URL.revokeObjectURL(objektUrl);
+      objektUrl = null;
+    }
+  }
+
+  async function spiele(index) {
+    if (index < 0 || index >= titelListe.length) return;
+    aktuellerIndex = index;
+    const eintrag = titelListe[index];
+    if (!eintrag.handle && !eintrag.file) {
+      status.textContent = 'Bitte zuerst über das Zahnrad den Ordner wählen bzw. berechtigen.';
+      aktuellerIndex = -1;
+      return;
+    }
+    const file = eintrag.file || await eintrag.handle.getFile();
+    objektUrlFreigeben();
+    objektUrl = URL.createObjectURL(file);
+    audio.src = objektUrl;
+    playerTitel.textContent = titelName(eintrag.name);
+    playerBar.hidden = false;
+    document.body.classList.add('player-aktiv');
+    [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
+      kachel.classList.toggle('spielend', kachel.dataset.index === String(index));
+    });
+    const prefix = aktuellerPfadNamen().join('/');
+    const ordnerCover = await knotenCoverUrl(knoten, prefix);
+    const coverUrl = await trackCoverUrl(eintrag, ordnerCover, prefix);
+    if (coverUrl) {
+      playerCover.src = coverUrl;
+      playerCover.classList.add('sichtbar');
+      playerCoverPlatzhalter.style.display = 'none';
+    } else {
+      playerCover.classList.remove('sichtbar');
+      playerCoverPlatzhalter.style.display = 'flex';
+    }
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: titelName(eintrag.name),
+        artist: knoten ? knoten.name : 'MusicPlayer'
+      });
+    }
+    audio.play().catch(() => {
+      playKnopf.innerHTML = '&#9654;';
+    });
+  }
+
+  function naechster() {
+    if (aktuellerIndex < titelListe.length - 1) {
+      spiele(aktuellerIndex + 1);
+    }
+  }
+
+  function vorheriger() {
+    if (audio.currentTime > 3 || aktuellerIndex <= 0) {
+      audio.currentTime = 0;
+    } else {
+      spiele(aktuellerIndex - 1);
+    }
+  }
+
+  async function hauptOrdnerLaden(handle) {
+    status.textContent = 'Ordnerbaum wird eingelesen …';
+    progressAnzeigen('Ordner werden gezählt …');
+    let wurzelNeu;
+    try {
+      const snap = await idbGet('baum');
+      const gesamt = snap ? Math.max(1, snapshotEintraege(snap)) : Math.max(1, await zaehleEintraege(handle));
+      if (gesamt < 5) {
+        progressAusblenden();
+      } else {
+        progressAnzeigen('Einlesen …');
+      }
+      const ctx = { aktuell: 0, total: gesamt, cb: progressAktualisieren };
+      wurzelNeu = await ladeBaum(handle, handle.name, ctx);
+    } finally {
+      progressAusblenden();
+    }
+    wurzel = wurzelNeu;
+    idbPut('baum', baumSnapshot(wurzel));
+    verlauf.length = 0;
+    await zeigeKnoten(wurzel);
+  }
+
+  ordnerKnopf.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      ordnerInput.click();
+      return;
+    }
+    try {
+      const handle = await window.showDirectoryPicker({ mode: 'read' });
+      rootFileHandle = handle;
+      await handleSpeichern(handle);
+      await hauptOrdnerLaden(handle);
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        status.textContent = 'Ordnerauswahl nicht möglich: ' + err.message;
+      }
+    }
+  });
+
+  ordnerInput.addEventListener('change', () => {
+    const dateien = Array.from(ordnerInput.files);
+    ordnerInput.value = '';
+    if (dateien.length === 0) {
+      status.textContent = 'Keine Dateien gefunden.';
+      return;
+    }
+    if (dateien.length >= 5) {
+      progressAnzeigen('Einlesen …');
+    }
+    const ctx = { aktuell: 0, total: Math.max(1, dateien.length), cb: progressAktualisieren };
+    wurzel = ladeBaumAusDateien(dateien, ctx);
+    idbPut('baum', baumSnapshot(wurzel));
+    progressAusblenden();
+    verlauf.length = 0;
+    zeigeKnoten(wurzel);
+  });
+
+  dateiKnopf.addEventListener('click', () => dateiInput.click());
+  dateiInput.addEventListener('change', () => {
+    const dateien = Array.from(dateiInput.files).filter((f) => istAudioDatei(f.name));
+    dateiInput.value = '';
+    if (dateien.length === 0) {
+      status.textContent = 'Keine Audiodateien gefunden.';
+      return;
+    }
+    wurzel = {
+      name: 'MusicPlayer',
+      handle: null,
+      ordner: [],
+      titel: dateien.map((f) => ({ name: f.name, file: f })),
+      coverHandle: null
+    };
+    verlauf.length = 0;
+    zeigeKnoten(wurzel);
+  });
+
+  async function neuEinlesen() {
+    if (rootFileHandle && 'showDirectoryPicker' in window) {
+      try {
+        const perm = await rootFileHandle.queryPermission({ mode: 'read' });
+        if (perm === 'granted') {
+          await hauptOrdnerLaden(rootFileHandle);
+          status.textContent = 'Ordner neu eingelesen.';
+          return;
+        }
+      } catch (err) {
+      }
+    }
+    ordnerInput.click();
+  }
+
+  neuKnopf.addEventListener('click', neuEinlesen);
+  updateKnopf.addEventListener('click', async () => {
+    status.textContent = 'App wird aktualisiert …';
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (err) {
+    }
+    location.href = location.pathname + '?v=' + Date.now();
+  });
+  einstellKnopf.addEventListener('click', () => {
+    einstellSeite.hidden = false;
+    hauptSeite.hidden = true;
+  });
+  einstellZurueckKnopf.addEventListener('click', zeigeHaupt);
+  zurueckKnopf.addEventListener('click', zurueck);
+  playKnopf.addEventListener('click', () => {
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    } else {
+      audio.pause();
+    }
+  });
+  zurueckTitelKnopf.addEventListener('click', vorheriger);
+  weiterTitelKnopf.addEventListener('click', naechster);
+  audio.addEventListener('play', () => { playKnopf.innerHTML = '&#10074;&#10074;'; });
+  audio.addEventListener('pause', () => { playKnopf.innerHTML = '&#9654;'; });
+  audio.addEventListener('ended', naechster);
+  audio.addEventListener('pause', playbackSpeichern);
+  let letzterPlaybackSave = 0;
+  audio.addEventListener('timeupdate', () => {
+    const jetzt = Date.now();
+    if (jetzt - letzterPlaybackSave > 5000) {
+      letzterPlaybackSave = jetzt;
+      playbackSpeichern();
+    }
+  });
+  window.addEventListener('beforeunload', playbackSpeichern);
+
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.setActionHandler('play', () => audio.play().catch(() => {}));
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('previoustrack', vorheriger);
+    navigator.mediaSession.setActionHandler('nexttrack', naechster);
+  }
+
+  async function gespeichertenOrdnerWiederverwenden() {
+    if (!('showDirectoryPicker' in window)) {
+      return false;
+    }
+    const handle = await handleLaden();
+    if (!handle) return false;
+    try {
+      const perm = await handle.queryPermission({ mode: 'read' });
+      if (perm === 'prompt') {
+        ordnerKnopf.textContent = '\uD83D\uDCC1 Berechtigung erneuern';
+      }
+      if (perm === 'granted') {
+        rootFileHandle = handle;
+        await hauptOrdnerLaden(handle);
+        return true;
+      }
+    } catch (err) {
+    }
+    return false;
+  }
+
+  versionInfo.textContent = APP_VERSION.replace('musicplayer-', '');
+
+  async function kachelGroesseAnwenden() {
+    const g = await idbGet('kachelGroesse');
+    grid.classList.toggle('gross', g === 'gross');
+  }
+
+  groessenKnopf.addEventListener('click', async () => {
+    const gross = !grid.classList.contains('gross');
+    grid.classList.toggle('gross', gross);
+    await idbPut('kachelGroesse', gross ? 'gross' : 'normal');
+  });
+
+  async function ansichtWiederherstellen() {
+    const pfad = await idbGet('ansicht');
+    if (!pfad || !wurzel) return;
+    let k = wurzel;
+    const stapel = [];
+    for (const name of pfad) {
+      const kind = k.ordner.find((o) => o.name === name);
+      if (!kind) return;
+      stapel.push(k);
+      k = kind;
+    }
+    if (k === knoten) return;
+    verlauf.length = 0;
+    stapel.forEach((st) => verlauf.push(st));
+    await zeigeKnoten(k);
+  }
+
+  async function start() {
+    await kachelGroesseAnwenden();
+    const geladen = await gespeichertenOrdnerWiederverwenden();
+    if (geladen) {
+      const ok = await playbackWiederherstellen();
+      if (!ok) {
+        await ansichtWiederherstellen();
+      }
+    } else {
+      const snap = await idbGet('baum');
+      if (snap) {
+        wurzel = snapshotZuKnoten(snap);
+        verlauf.length = 0;
+        await zeigeKnoten(wurzel);
+        await ansichtWiederherstellen();
+      }
+    }
+  }
+  start();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+</script>
+</body>
+</html>
