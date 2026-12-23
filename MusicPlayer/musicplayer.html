@@ -446,7 +446,7 @@
   const progressText = document.getElementById('progressText');
   const progressBalken = document.getElementById('progressBalken');
 
-  const APP_VERSION = 'musicplayer-v20';
+  const APP_VERSION = 'musicplayer-v21';
   const ERWEITERUNGEN = ['.mp3', '.m4a', '.ogg', '.wav', '.flac', '.aac', '.opus'];
   const DB_NAME = 'musicplayer';
   const DB_STORE = 'handles';
@@ -574,6 +574,35 @@
     }
   }
 
+  function snapshotEintraege(snap) {
+    let n = (snap.titel || []).length;
+    for (const o of (snap.ordner || [])) {
+      n += 1 + snapshotEintraege(o);
+    }
+    return n;
+  }
+
+  const COVER_CACHE = 'musicplayer-covers';
+
+  async function coverBlobAusCache(key) {
+    try {
+      if (!window.caches) return null;
+      const cache = await caches.open(COVER_CACHE);
+      const antwort = await cache.match('cover/' + key);
+      return antwort ? await antwort.blob() : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function coverBlobInCache(key, blob) {
+    try {
+      const cache = await caches.open(COVER_CACHE);
+      await cache.put('cover/' + key, new Response(blob));
+    } catch (err) {
+    }
+  }
+
   function baumSnapshot(k) {
     return {
       name: k.name,
@@ -614,23 +643,23 @@
 
   async function playbackWiederherstellen() {
     const data = await idbGet('playback');
-    if (!data || !wurzel) return;
+    if (!data || !wurzel) return false;
     let k = wurzel;
     const stapel = [];
     for (const name of (data.pfad || [])) {
       const kind = k.ordner.find((o) => o.name === name);
-      if (!kind) return;
+      if (!kind) return false;
       stapel.push(k);
       k = kind;
     }
     const idx = k.titel.findIndex((t) => t.name === data.titel);
-    if (idx < 0) return;
+    if (idx < 0) return false;
     verlauf.length = 0;
     stapel.forEach((st) => verlauf.push(st));
     await zeigeKnoten(k);
     aktuellerIndex = idx;
     const eintrag = titelListe[idx];
-    if (!eintrag.handle && !eintrag.file) return;
+    if (!eintrag.handle && !eintrag.file) return false;
     const file = eintrag.file || await eintrag.handle.getFile();
     objektUrlFreigeben();
     objektUrl = URL.createObjectURL(file);
@@ -649,6 +678,7 @@
     });
     const zeit = isFinite(data.zeit) ? data.zeit : 0;
     status.textContent = 'Fortsetzen bei ' + Math.floor(zeit / 60) + ':' + String(Math.floor(zeit % 60)).padStart(2, '0') + ' – Play drücken.';
+    return true;
   }
 
   async function zaehleEintraege(handle) {
@@ -846,23 +876,34 @@
     return URL.createObjectURL(new Blob([tag.slice(off, off + rest)], { type: mime }));
   }
 
-  async function knotenCoverUrl(k) {
+  async function knotenCoverUrl(k, prefix) {
     if (knotenCoverCache.has(k)) {
       return knotenCoverCache.get(k);
     }
+    const cacheKey = (prefix || '') + '|' + k.name + '|' + (k.coverHandle ? k.coverHandle.name : (k.coverFile ? k.coverFile.name : ''));
     let url = null;
-    try {
-      const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
-      if (file) {
-        url = await bildHerunterskalieren(URL.createObjectURL(file), 256);
+    const blob = await coverBlobAusCache(cacheKey);
+    if (blob) {
+      url = URL.createObjectURL(blob);
+    } else {
+      try {
+        const file = k.coverFile || (k.coverHandle ? await k.coverHandle.getFile() : null);
+        if (file) {
+          url = await bildHerunterskalieren(URL.createObjectURL(file), 256);
+          try {
+            const antwort = await fetch(url);
+            await coverBlobInCache(cacheKey, await antwort.blob());
+          } catch (err) {
+          }
+        }
+      } catch (err) {
       }
-    } catch (err) {
     }
     knotenCoverCache.set(k, url);
     return url;
   }
 
-  async function trackCoverUrl(eintrag, ordnerCoverUrl) {
+  async function trackCoverUrl(eintrag, ordnerCoverUrl, prefix) {
     const key = eintrag.handle || eintrag.file;
     if (trackCoverCache.has(key)) {
       return trackCoverCache.get(key);
@@ -870,13 +911,25 @@
     let url = null;
     try {
       const file = eintrag.file || await eintrag.handle.getFile();
-      url = await id3Cover(file);
+      const cacheKey = (prefix || '') + '|' + eintrag.name + '|' + file.size + ':' + file.lastModified;
+      const blob = await coverBlobAusCache(cacheKey);
+      if (blob) {
+        url = URL.createObjectURL(blob);
+      } else {
+        const roh = await id3Cover(file);
+        if (roh) {
+          url = await bildHerunterskalieren(roh, 256);
+          try {
+            const antwort = await fetch(url);
+            await coverBlobInCache(cacheKey, await antwort.blob());
+          } catch (err) {
+          }
+        }
+      }
     } catch (err) {
     }
     if (!url) {
       url = ordnerCoverUrl || null;
-    } else {
-      url = await bildHerunterskalieren(url, 256);
     }
     trackCoverCache.set(key, url);
     return url;
@@ -985,6 +1038,7 @@
 
   async function zeigeKnoten(k) {
     knoten = k;
+    idbPut('ansicht', aktuellerPfadNamen());
     zeigeHaupt();
     neuKnopf.hidden = !wurzel;
     titelListe = k.titel;
@@ -992,9 +1046,10 @@
     ueberschrift.textContent = k === wurzel ? 'MusicPlayer' : k.name;
     zurueckKnopf.hidden = verlauf.length === 0;
     grid.innerHTML = '';
+    const prefix = aktuellerPfadNamen().join('/');
     let ordnerCover = null;
     try {
-      ordnerCover = await knotenCoverUrl(k);
+      ordnerCover = await knotenCoverUrl(k, prefix);
     } catch (err) {
     }
     for (const kind of k.ordner) {
@@ -1004,14 +1059,14 @@
       });
       grid.appendChild(tile.kachel);
       coverLazy(tile.kachel, () =>
-        knotenCoverUrl(kind).then((url) => kachelBildAktualisieren(tile.bild, url)));
+        knotenCoverUrl(kind, prefix + '/' + kind.name).then((url) => kachelBildAktualisieren(tile.bild, url)));
     }
     k.titel.forEach((eintrag, i) => {
       const tile = kachelErzeugen(titelName(eintrag.name), null, '\uD83C\uDFB5', () => spiele(i));
       tile.kachel.dataset.index = String(i);
       grid.appendChild(tile.kachel);
       coverLazy(tile.kachel, () =>
-        trackCoverUrl(eintrag, ordnerCover).then((url) => kachelBildAktualisieren(tile.bild, url)));
+        trackCoverUrl(eintrag, ordnerCover, prefix).then((url) => kachelBildAktualisieren(tile.bild, url)));
     });
     const gesamtTitel = k.titel.length;
     const gesamtOrdner = k.ordner.length;
@@ -1055,8 +1110,9 @@
     [...grid.querySelectorAll('.kachel')].forEach((kachel) => {
       kachel.classList.toggle('spielend', kachel.dataset.index === String(index));
     });
-    const ordnerCover = await knotenCoverUrl(knoten);
-    const coverUrl = await trackCoverUrl(eintrag, ordnerCover);
+    const prefix = aktuellerPfadNamen().join('/');
+    const ordnerCover = await knotenCoverUrl(knoten, prefix);
+    const coverUrl = await trackCoverUrl(eintrag, ordnerCover, prefix);
     if (coverUrl) {
       playerCover.src = coverUrl;
       playerCover.classList.add('sichtbar');
@@ -1095,7 +1151,8 @@
     progressAnzeigen('Ordner werden gezählt …');
     let wurzelNeu;
     try {
-      const gesamt = Math.max(1, await zaehleEintraege(handle));
+      const snap = await idbGet('baum');
+      const gesamt = snap ? Math.max(1, snapshotEintraege(snap)) : Math.max(1, await zaehleEintraege(handle));
       if (gesamt < 5) {
         progressAusblenden();
       } else {
@@ -1267,17 +1324,38 @@
     await idbPut('kachelGroesse', gross ? 'gross' : 'normal');
   });
 
+  async function ansichtWiederherstellen() {
+    const pfad = await idbGet('ansicht');
+    if (!pfad || !wurzel) return;
+    let k = wurzel;
+    const stapel = [];
+    for (const name of pfad) {
+      const kind = k.ordner.find((o) => o.name === name);
+      if (!kind) return;
+      stapel.push(k);
+      k = kind;
+    }
+    if (k === knoten) return;
+    verlauf.length = 0;
+    stapel.forEach((st) => verlauf.push(st));
+    await zeigeKnoten(k);
+  }
+
   async function start() {
     await kachelGroesseAnwenden();
     const geladen = await gespeichertenOrdnerWiederverwenden();
     if (geladen) {
-      await playbackWiederherstellen();
+      const ok = await playbackWiederherstellen();
+      if (!ok) {
+        await ansichtWiederherstellen();
+      }
     } else {
       const snap = await idbGet('baum');
       if (snap) {
         wurzel = snapshotZuKnoten(snap);
         verlauf.length = 0;
         await zeigeKnoten(wurzel);
+        await ansichtWiederherstellen();
       }
     }
   }
